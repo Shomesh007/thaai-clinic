@@ -1,21 +1,10 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion, useDragControls } from 'motion/react';
-import {
-  Clock,
-  ThumbsUp,
-  Search,
-  Sparkles,
-  ChevronRight,
-  X,
-  Leaf,
-  Apple,
-  HeartPulse,
-  Baby,
-  Stethoscope,
-} from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { HeaderNav } from './HeaderNav';
 import { HealthTip, TabType } from '../types';
 import { EASE_OUT } from './ui/Motion';
+import { Kolam, KolamMark } from './ui/Kolam';
 
 interface HealthTipsScreenProps {
   tips: HealthTip[];
@@ -23,36 +12,54 @@ interface HealthTipsScreenProps {
   onToggleLike: (id: string) => void;
 }
 
-const CATEGORY_STYLE: Record<HealthTip['category'], { icon: typeof Leaf; chip: string; bar: string }> = {
-  Wellness: { icon: Leaf, chip: 'bg-emerald-50 text-emerald-700 border-emerald-100', bar: 'from-emerald-400 to-teal-500' },
-  Nutrition: { icon: Apple, chip: 'bg-amber-50 text-amber-700 border-amber-100', bar: 'from-amber-400 to-orange-500' },
-  'Chronic Care': { icon: HeartPulse, chip: 'bg-blue-50 text-blue-700 border-blue-100', bar: 'from-blue-400 to-indigo-500' },
-  'Child Health': { icon: Baby, chip: 'bg-pink-50 text-pink-700 border-pink-100', bar: 'from-pink-400 to-rose-500' },
+/** Category colour lives in a dot + text tint — no icon per category. */
+const CATEGORY_STYLE: Record<HealthTip['category'], { dot: string; text: string; soft: string }> = {
+  Wellness: { dot: 'bg-leaf', text: 'text-leaf', soft: 'bg-leaf/10' },
+  Nutrition: { dot: 'bg-turmeric', text: 'text-[#9A6A08]', soft: 'bg-turmeric/15' },
+  'Chronic Care': { dot: 'bg-plum', text: 'text-plum', soft: 'bg-plum/[0.07]' },
+  'Child Health': { dot: 'bg-rose', text: 'text-rose', soft: 'bg-rose/10' },
 };
 
+const CategoryTag: React.FC<{ category: HealthTip['category']; extra?: string }> = ({ category, extra }) => {
+  const st = CATEGORY_STYLE[category];
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-[12px] font-semibold ${st.text}`}>
+      <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} />
+      {category}
+      {extra && <span className="text-plum/40 font-medium">· {extra}</span>}
+    </span>
+  );
+};
+
+/** Hand-drawn heart that fills when marked helpful. */
 const LikeButton: React.FC<{ tip: HealthTip; onToggle: () => void; solid?: boolean }> = ({ tip, onToggle, solid }) => (
   <motion.button
-    whileTap={{ scale: 0.85 }}
+    whileTap={{ scale: 0.88 }}
     onClick={onToggle}
     aria-pressed={!!tip.isLiked}
-    className={`flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
-      solid
-        ? `px-4 py-2 rounded-full border ${tip.isLiked ? 'bg-pink-600 text-white border-pink-600' : 'bg-white text-gray-700 border-gray-200'}`
-        : tip.isLiked
-          ? 'text-pink-600'
-          : 'text-gray-400 hover:text-pink-600'
+    aria-label={tip.isLiked ? 'Marked helpful' : 'Mark as helpful'}
+    className={`inline-flex items-center gap-1.5 text-[12px] font-semibold rounded-full transition-colors ${
+      solid ? `px-4 py-2 ${tip.isLiked ? 'bg-rose text-white' : 'bg-blush text-plum'}` : tip.isLiked ? 'text-rose' : 'text-plum/45'
     }`}
   >
-    <motion.span
-      key={tip.isLiked ? 'liked' : 'unliked'}
-      initial={{ scale: 0.6, rotate: -20 }}
-      animate={{ scale: 1, rotate: 0 }}
-      transition={{ type: 'spring', stiffness: 600, damping: 14 }}
-      className="inline-flex"
+    <motion.svg
+      key={tip.isLiked ? 'on' : 'off'}
+      viewBox="0 0 24 24"
+      className="w-4 h-4"
+      initial={{ scale: 0.5 }}
+      animate={{ scale: 1 }}
+      transition={{ type: 'spring', stiffness: 600, damping: 12 }}
+      aria-hidden="true"
     >
-      <ThumbsUp className={`w-4 h-4 ${tip.isLiked && !solid ? 'fill-pink-600' : ''}`} />
-    </motion.span>
-    <span className="tabular-nums">{tip.likes}</span> Helpful
+      <path
+        d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+        fill={tip.isLiked ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </motion.svg>
+    <span className="tabular-nums">{tip.likes}</span> found this helpful
   </motion.button>
 );
 
@@ -69,6 +76,8 @@ export const HealthTipsScreen: React.FC<HealthTipsScreenProps> = ({
   const categories = ['All', 'Wellness', 'Nutrition', 'Chronic Care', 'Child Health'];
   const selectedTip = tips.find((t) => t.id === selectedId) ?? null;
 
+  const featured = tips.length ? [...tips].sort((x, y) => y.likes - x.likes)[0] : null;
+
   const filteredTips = tips.filter((t) => {
     const matchesCat = activeCategory === 'All' || t.category === activeCategory;
     const q = searchQuery.toLowerCase();
@@ -76,51 +85,56 @@ export const HealthTipsScreen: React.FC<HealthTipsScreenProps> = ({
   });
 
   return (
-    <div className="flex-1 overflow-y-auto pb-28 bg-[#FAF5F7]">
+    <div className="flex-1 overflow-y-auto pb-28 bg-blush">
       <HeaderNav
-        title="Health Tips & Advice"
-        subtitle="Expert wellness insights from Dr. Sakthimaindan"
+        title="Health tips"
+        subtitle="Short, practical advice from Dr. Sakthimaindan"
         onBack={() => setActiveTab('home')}
       />
 
       <div className="px-4 pt-4 space-y-4">
-        {/* Banner */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: EASE_OUT }}
-          className="relative overflow-hidden bg-gradient-to-br from-[#FF2D75] via-[#E91E63] to-[#AD1457] rounded-3xl p-5 text-white shadow-xl shadow-pink-900/15"
-        >
-          <div className="absolute inset-0 bg-dots opacity-50" aria-hidden="true" />
-          <div className="relative flex items-center justify-between gap-3">
-            <div className="space-y-1">
-              <span className="text-[10px] uppercase font-extrabold tracking-[0.18em] bg-white/20 px-2.5 py-0.5 rounded-full inline-block mb-1">
-                Daily wellness
+        {/* Featured tip: the most-liked one, as an editorial plate */}
+        {featured && (
+          <motion.button
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, ease: EASE_OUT }}
+            onClick={() => setSelectedId(featured.id)}
+            className="w-full text-left relative overflow-hidden rounded-[28px] bg-plum text-white p-5 pb-4"
+          >
+            <Kolam
+              n={3}
+              step={16}
+              stroke="rgba(255,255,255,0.45)"
+              dot="rgba(255,255,255,0.7)"
+              className="absolute -right-16 -top-16 w-52 h-52 opacity-20"
+              draw
+              delay={0.2}
+            />
+            <span className="relative text-[12px] font-semibold text-turmeric">Most read this week</span>
+            <h2 className="relative font-display text-[23px] font-bold leading-[1.12] tracking-[-0.02em] mt-1.5 max-w-[88%]">
+              {featured.title}
+            </h2>
+            <p className="relative text-[13px] text-white/65 leading-relaxed mt-2 line-clamp-2">{featured.summary}</p>
+            <span className="relative flex items-center justify-between mt-4 pt-3 border-t border-white/10 text-[12px]">
+              <span className="text-white/55">
+                {featured.category} · {featured.readTime}
               </span>
-              <h3 className="font-extrabold text-lg leading-tight">Simple Habits for Family Health</h3>
-              <p className="text-pink-100 text-xs font-medium flex items-center gap-1">
-                <Stethoscope className="w-3.5 h-3.5" /> Doctor-verified by Dr. Sakthimaindan
-              </p>
-            </div>
-            <motion.div
-              animate={{ rotate: [0, 12, -8, 0], scale: [1, 1.1, 1] }}
-              transition={{ duration: 3, repeat: Infinity, repeatDelay: 1.5 }}
-            >
-              <Sparkles className="w-10 h-10 text-amber-200" />
-            </motion.div>
-          </div>
-        </motion.div>
+              <span className="font-bold text-white">Read →</span>
+            </span>
+          </motion.button>
+        )}
 
         {/* Search */}
         <div className="relative">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-plum/35 absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
           <input
             type="text"
-            placeholder="Search health tips, flu, diabetes..."
+            placeholder="Search fever, sugar, children…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Search health tips"
-            className="w-full pl-10 pr-10 py-3 bg-white border border-gray-200 rounded-2xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-pink-500 shadow-2xs"
+            className="w-full pl-10 pr-10 py-3 bg-white rounded-2xl text-[13px] text-plum placeholder:text-plum/35 focus:outline-none focus:ring-2 focus:ring-rose/40"
           />
           <AnimatePresence>
             {searchQuery && (
@@ -130,7 +144,7 @@ export const HealthTipsScreen: React.FC<HealthTipsScreenProps> = ({
                 exit={{ opacity: 0, scale: 0.6 }}
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-100 text-gray-500 flex items-center justify-center cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-blush text-plum/60 flex items-center justify-center"
               >
                 <X className="w-3.5 h-3.5" />
               </motion.button>
@@ -138,90 +152,80 @@ export const HealthTipsScreen: React.FC<HealthTipsScreenProps> = ({
           </AnimatePresence>
         </div>
 
-        {/* Category Pills with sliding highlight */}
-        <div className="flex gap-1.5 overflow-x-auto hide-scrollbar py-1 -mx-4 px-4" role="tablist">
+        {/* Category filter: underline slides between words */}
+        <div className="flex gap-4 overflow-x-auto hide-scrollbar -mx-4 px-5 border-b border-plum/10" role="tablist">
           {categories.map((cat) => {
             const active = activeCategory === cat;
+            const count = cat === 'All' ? tips.length : tips.filter((t) => t.category === cat).length;
             return (
               <button
                 key={cat}
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveCategory(cat)}
-                className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                  active ? 'text-white' : 'text-gray-600 bg-white border border-gray-200'
+                className={`relative pb-2.5 pt-1 text-[13px] whitespace-nowrap transition-colors ${
+                  active ? 'text-plum font-bold' : 'text-plum/45 font-semibold'
                 }`}
               >
+                {cat}
+                <sup className="ml-0.5 text-[10px] text-plum/35 font-semibold">{count}</sup>
                 {active && (
                   <motion.span
-                    layoutId="tips-category-pill"
-                    className="absolute inset-0 rounded-full bg-pink-600 shadow-md shadow-pink-200"
+                    layoutId="tips-category-line"
+                    className="absolute left-0 right-0 -bottom-px h-[3px] rounded-full bg-rose"
                     transition={{ type: 'spring', stiffness: 480, damping: 36 }}
                   />
                 )}
-                <span className="relative">{cat}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Tips List */}
-        <motion.div layout className="space-y-3">
+        {/* Tips: numbered editorial rows */}
+        <motion.ol layout className="divide-y divide-plum/[0.07] bg-white rounded-[26px] px-4">
           <AnimatePresence mode="popLayout" initial={false}>
-            {filteredTips.map((tip, i) => {
-              const style = CATEGORY_STYLE[tip.category];
-              const Icon = style.icon;
-              return (
-                <motion.article
-                  key={tip.id}
-                  layout
-                  initial={{ opacity: 0, y: 20, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.4, ease: EASE_OUT, delay: i * 0.04 } }}
-                  exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
-                  className="relative bg-white rounded-3xl p-4 pl-5 border border-gray-100 shadow-2xs overflow-hidden"
-                >
-                  <span className={`absolute left-0 top-4 bottom-4 w-1 rounded-r-full bg-gradient-to-b ${style.bar}`} aria-hidden="true" />
-                  <div className="flex items-center justify-between">
-                    <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-1 rounded-full border ${style.chip}`}>
-                      <Icon className="w-3 h-3" /> {tip.category}
-                    </span>
-                    <span className="text-[11px] text-gray-400 font-medium flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {tip.readTime}
-                    </span>
-                  </div>
-
-                  <h3
+            {filteredTips.map((tip, i) => (
+              <motion.li
+                key={tip.id}
+                layout
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE_OUT, delay: i * 0.04 } }}
+                exit={{ opacity: 0, transition: { duration: 0.15 } }}
+                className="py-4 flex gap-3.5"
+              >
+                <span className="font-display text-[26px] font-bold leading-none text-rose/25 tabular-nums w-8 shrink-0 pt-0.5">
+                  {String(i + 1).padStart(2, '0')}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <CategoryTag category={tip.category} extra={tip.readTime} />
+                  <button
                     onClick={() => setSelectedId(tip.id)}
-                    className="font-extrabold text-gray-900 text-[15px] leading-snug hover:text-pink-600 transition-colors cursor-pointer mt-2.5"
+                    className="block text-left font-display text-[16.5px] font-bold text-plum leading-snug tracking-[-0.01em] mt-1"
                   >
                     {tip.title}
-                  </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed line-clamp-2 mt-1">{tip.summary}</p>
-
-                  <div className="flex items-center justify-between pt-3 mt-3 border-t border-gray-100">
+                  </button>
+                  <p className="text-[13px] text-plum/60 leading-relaxed line-clamp-2 mt-1">{tip.summary}</p>
+                  <div className="flex items-center justify-between mt-2.5">
                     <LikeButton tip={tip} onToggle={() => onToggleLike(tip.id)} />
-                    <motion.button
-                      whileHover={{ x: 2 }}
-                      onClick={() => setSelectedId(tip.id)}
-                      className="text-xs font-extrabold text-pink-600 flex items-center gap-0.5 cursor-pointer"
-                    >
-                      Read article <ChevronRight className="w-4 h-4" />
-                    </motion.button>
+                    <button onClick={() => setSelectedId(tip.id)} className="text-[12px] font-bold text-rose">
+                      Read →
+                    </button>
                   </div>
-                </motion.article>
-              );
-            })}
+                </div>
+              </motion.li>
+            ))}
           </AnimatePresence>
           {filteredTips.length === 0 && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="text-center py-10 text-xs text-gray-500 font-medium"
-            >
-              No tips match “{searchQuery}”. Try another word.
-            </motion.div>
+            <motion.li initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-10 text-[13px] text-plum/55">
+              <KolamMark className="w-6 h-6 text-rose/40 mx-auto mb-2" />
+              Nothing matches “{searchQuery}”. Try another word.
+            </motion.li>
           )}
-        </motion.div>
+        </motion.ol>
+
+        <p className="text-center text-[12px] text-plum/45 px-6 pb-2">
+          General guidance only. For anything that worries you, talk to the doctor.
+        </p>
       </div>
 
       {/* Article Reading Bottom Sheet */}
@@ -257,54 +261,52 @@ export const HealthTipsScreen: React.FC<HealthTipsScreenProps> = ({
                 onPointerDown={(e) => sheetDrag.start(e)}
                 className="sticky top-0 bg-white pt-3 pb-2 flex justify-center z-10 cursor-grab active:cursor-grabbing touch-none"
               >
-                <span className="w-10 h-1.5 rounded-full bg-gray-200" aria-hidden="true" />
+                <span className="w-10 h-1.5 rounded-full bg-plum/15" aria-hidden="true" />
               </div>
-              <div className="px-6 pb-6 space-y-4">
-                <div className="flex justify-between items-start">
-                  <span className={`text-xs font-extrabold px-3 py-1 rounded-full border ${CATEGORY_STYLE[selectedTip.category].chip}`}>
-                    {selectedTip.category} • {selectedTip.readTime}
-                  </span>
+              <div className="px-6 pb-6">
+                <div className="flex justify-between items-start gap-3">
+                  <CategoryTag category={selectedTip.category} extra={selectedTip.readTime} />
                   <button
                     onClick={() => setSelectedId(null)}
                     aria-label="Close article"
-                    className="w-8 h-8 rounded-full bg-slate-100 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-blush text-plum/60 flex items-center justify-center shrink-0"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
-                <h2 className="text-xl font-extrabold text-gray-900 leading-snug">{selectedTip.title}</h2>
+                <h2 className="font-display text-[25px] font-bold text-plum leading-[1.12] tracking-[-0.02em] mt-2">
+                  {selectedTip.title}
+                </h2>
 
-                <div className="p-3.5 bg-pink-50/70 rounded-2xl border border-pink-100 text-xs text-pink-900 font-semibold leading-relaxed">
-                  Dr. Sakthimaindan's Advice: {selectedTip.summary}
-                </div>
+                <blockquote className="mt-4 pl-4 border-l-[3px] border-rose">
+                  <p className="text-[14.5px] text-plum leading-relaxed">{selectedTip.summary}</p>
+                  <footer className="text-[12px] text-plum/50 mt-1.5">Dr. Sakthimaindan</footer>
+                </blockquote>
 
                 <motion.ol
                   initial="hidden"
                   animate="show"
                   variants={{ hidden: {}, show: { transition: { delayChildren: 0.15, staggerChildren: 0.07 } } }}
-                  className="space-y-3 pt-1 text-xs text-gray-700 leading-relaxed font-medium"
+                  className="mt-5 space-y-4"
                 >
                   {selectedTip.content.map((p, idx) => (
                     <motion.li
                       key={idx}
-                      variants={{ hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0 } }}
-                      className="flex items-start gap-2.5"
+                      variants={{ hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0 } }}
+                      className="flex items-start gap-3"
                     >
-                      <span className="w-5 h-5 rounded-full bg-pink-600 text-white font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="font-display text-[20px] font-bold text-rose leading-none w-6 shrink-0 tabular-nums pt-0.5">
                         {idx + 1}
                       </span>
-                      <p className="flex-1">{p}</p>
+                      <p className="flex-1 text-[14px] text-plum/75 leading-relaxed">{p}</p>
                     </motion.li>
                   ))}
                 </motion.ol>
 
-                <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
+                <div className="mt-6 pt-4 border-t border-plum/10 flex items-center justify-between gap-3">
                   <LikeButton tip={selectedTip} onToggle={() => onToggleLike(selectedTip.id)} solid />
-                  <button
-                    onClick={() => setSelectedId(null)}
-                    className="bg-slate-100 hover:bg-slate-200 text-gray-800 font-bold px-5 py-2 rounded-full text-xs cursor-pointer"
-                  >
+                  <button onClick={() => setSelectedId(null)} className="text-[13px] font-bold text-plum/60 px-3 py-2">
                     Close
                   </button>
                 </div>
