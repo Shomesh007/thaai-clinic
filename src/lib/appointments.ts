@@ -1,5 +1,5 @@
 import type { Appointment } from '../types';
-import { requireSupabase } from './supabase';
+import { api } from './api';
 
 export interface AvailabilitySlot {
   id: string;
@@ -25,10 +25,6 @@ export interface AdminAppointment {
 
 const CLINIC_LOCATION = 'Thaai Clinic, 385, Bharathiyar Road, Kovil Pathu, Karaikal';
 
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
-}
-
 export function dateToKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -53,23 +49,7 @@ export function formatTimeLabel(time: string): string {
 }
 
 export async function getAvailableSlots(from: string, to: string): Promise<AvailabilitySlot[]> {
-  const client = requireSupabase();
-  const [{ data, error }, { data: locks, error: lockError }] = await Promise.all([
-    client
-      .from('availability_slots')
-      .select('id, slot_date, start_time, end_time, is_available')
-      .eq('is_available', true)
-      .gte('slot_date', from)
-      .lte('slot_date', to)
-      .order('slot_date', { ascending: true })
-      .order('start_time', { ascending: true }),
-    client.from('appointment_slot_locks').select('slot_id'),
-  ]);
-
-  if (error) throw new Error(getErrorMessage(error));
-  if (lockError) throw new Error(getErrorMessage(lockError));
-  const bookedSlotIds = new Set((locks ?? []).map((lock) => lock.slot_id as string));
-  return ((data ?? []) as AvailabilitySlot[]).filter((slot) => !bookedSlotIds.has(slot.id));
+  return api<AvailabilitySlot[]>(`/slots?from=${from}&to=${to}`);
 }
 
 export async function createAppointment(input: {
@@ -79,132 +59,85 @@ export async function createAppointment(input: {
   date: string;
   time: string;
   reason: string;
+  turnstileToken?: string;
 }): Promise<Appointment> {
-  const referenceCode = `THAAI-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const { error } = await requireSupabase().from('appointments').insert({
-    reference_code: referenceCode,
-    slot_id: input.slotId,
-    patient_name: input.patientName,
-    patient_phone: input.patientPhone,
-    appointment_date: input.date,
-    appointment_time: input.time,
-    reason: input.reason,
-    status: 'upcoming',
-    booking_source: 'online',
+  // The server takes date and time from the slot itself, so they can't be spoofed.
+  const row = await api<AdminAppointment>('/appointments', {
+    method: 'POST',
+    body: {
+      slotId: input.slotId,
+      patientName: input.patientName,
+      patientPhone: input.patientPhone,
+      reason: input.reason,
+      turnstileToken: input.turnstileToken,
+    },
   });
 
-  if (error) {
-    if (error.code === '23505') {
-      throw new Error('That time was just booked by someone else. Please choose another available time.');
-    }
-    throw new Error(getErrorMessage(error));
-  }
-
-  const dateLabel = formatDateLabel(input.date);
+  const dateLabel = formatDateLabel(row.appointment_date);
   return {
-    id: referenceCode,
+    id: row.reference_code,
     doctorName: 'Dr. Sakthimaindan Karthigeyan',
     doctorSpecialty: 'General Physician',
     date: dateLabel.full,
-    rawDate: input.date,
-    time: formatTimeLabel(input.time),
-    reason: input.reason,
+    rawDate: row.appointment_date,
+    time: formatTimeLabel(row.appointment_time),
+    reason: row.reason,
     location: CLINIC_LOCATION,
     status: 'upcoming',
-    patientName: input.patientName,
-    patientPhone: input.patientPhone,
-    createdAt: new Date().toISOString(),
+    patientName: row.patient_name,
+    patientPhone: row.patient_phone,
+    createdAt: row.created_at,
   };
 }
 
-export async function signInAdmin(email: string, password: string): Promise<string> {
-  const client = requireSupabase();
-  // Supabase Auth signs in with an email address. The dashboard accepts the
-  // doctor's short username and maps it to the private clinic Auth email.
-  const loginEmail = email.includes('@') ? email.trim() : `${email.trim().toLowerCase()}@thaaiclinic.com`;
-  const { data, error } = await client.auth.signInWithPassword({ email: loginEmail, password });
-  if (error || !data.user) throw new Error(error?.message ?? 'Unable to sign in.');
-
-  const { data: profile, error: profileError } = await client
-    .from('admin_profiles')
-    .select('display_name')
-    .eq('user_id', data.user.id)
-    .maybeSingle();
-
-  if (profileError || !profile) {
-    await client.auth.signOut();
-    throw new Error('This account is not authorised for the clinic admin dashboard.');
+/** Returns the admin display name if a valid session cookie exists, else null. */
+export async function getAdminSession(): Promise<string | null> {
+  try {
+    const me = await api<{ displayName: string }>('/admin/me');
+    return me.displayName || 'Doctor';
+  } catch {
+    return null;
   }
+}
 
-  return profile.display_name || 'Doctor';
+export async function signInAdmin(username: string, password: string): Promise<string> {
+  const res = await api<{ displayName: string }>('/admin/login', {
+    method: 'POST',
+    body: { username: username.trim(), password },
+  });
+  return res.displayName || 'Doctor';
 }
 
 export async function signOutAdmin(): Promise<void> {
-  await requireSupabase().auth.signOut();
+  await api('/admin/logout', { method: 'POST' });
 }
 
 export async function getAdminSlots(): Promise<AvailabilitySlot[]> {
-  const today = dateToKey(new Date());
-  const { data, error } = await requireSupabase()
-    .from('availability_slots')
-    .select('id, slot_date, start_time, end_time, is_available')
-    .gte('slot_date', today)
-    .order('slot_date', { ascending: true })
-    .order('start_time', { ascending: true });
-  if (error) throw new Error(getErrorMessage(error));
-  return (data ?? []) as AvailabilitySlot[];
+  return api<AvailabilitySlot[]>('/admin/slots');
 }
 
 export async function addAdminSlot(input: { date: string; startTime: string; endTime: string }): Promise<void> {
-  const { error } = await requireSupabase().from('availability_slots').insert({
-    slot_date: input.date,
-    start_time: input.startTime,
-    end_time: input.endTime,
-    is_available: true,
-  });
-  if (error) {
-    if (error.code === '23505') throw new Error('That start time already exists for this date.');
-    throw new Error(getErrorMessage(error));
-  }
-}
-
-export async function removeAdminSlot(id: string): Promise<void> {
-  const { error } = await requireSupabase()
-    .from('availability_slots')
-    .update({ is_available: false })
-    .eq('id', id);
-  if (error) throw new Error(getErrorMessage(error));
+  await api('/admin/slots', { method: 'POST', body: input });
 }
 
 export async function setAdminSlotAvailability(id: string, isAvailable: boolean): Promise<void> {
-  const { error } = await requireSupabase()
-    .from('availability_slots')
-    .update({ is_available: isAvailable })
-    .eq('id', id);
-  if (error) throw new Error(getErrorMessage(error));
+  await api(`/admin/slots/${encodeURIComponent(id)}`, { method: 'PATCH', body: { is_available: isAvailable } });
+}
+
+export async function removeAdminSlot(id: string): Promise<void> {
+  await setAdminSlotAvailability(id, false);
 }
 
 export async function closeAdminDate(date: string): Promise<void> {
-  const { error } = await requireSupabase()
-    .from('availability_slots')
-    .update({ is_available: false })
-    .eq('slot_date', date);
-  if (error) throw new Error(getErrorMessage(error));
+  await api('/admin/close-date', { method: 'POST', body: { date } });
 }
 
 export async function getAdminAppointments(): Promise<AdminAppointment[]> {
-  const { data, error } = await requireSupabase()
-    .from('appointments')
-    .select('id, reference_code, slot_id, patient_name, patient_phone, appointment_date, appointment_time, reason, status, booking_source, created_at')
-    .order('appointment_date', { ascending: true })
-    .order('appointment_time', { ascending: true });
-  if (error) throw new Error(getErrorMessage(error));
-  return (data ?? []) as AdminAppointment[];
+  return api<AdminAppointment[]>('/admin/appointments');
 }
 
 export async function updateAdminAppointmentStatus(id: string, status: Appointment['status']): Promise<void> {
-  const { error } = await requireSupabase().from('appointments').update({ status }).eq('id', id);
-  if (error) throw new Error(getErrorMessage(error));
+  await api(`/admin/appointments/${encodeURIComponent(id)}`, { method: 'PATCH', body: { status } });
 }
 
 export async function createAdminAppointment(input: {
@@ -215,20 +148,8 @@ export async function createAdminAppointment(input: {
   time: string;
   reason: string;
 }): Promise<void> {
-  const referenceCode = `THAAI-OFFLINE-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-  const { error } = await requireSupabase().from('appointments').insert({
-    reference_code: referenceCode,
-    slot_id: input.slotId,
-    patient_name: input.patientName,
-    patient_phone: input.patientPhone,
-    appointment_date: input.date,
-    appointment_time: input.time,
-    reason: input.reason,
-    status: 'upcoming',
-    booking_source: 'offline',
+  await api('/admin/appointments', {
+    method: 'POST',
+    body: { slotId: input.slotId, patientName: input.patientName, patientPhone: input.patientPhone, reason: input.reason },
   });
-  if (error) {
-    if (error.code === '23505') throw new Error('That time has already been booked. Choose another slot.');
-    throw new Error(getErrorMessage(error));
-  }
 }

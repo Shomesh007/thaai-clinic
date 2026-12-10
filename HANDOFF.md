@@ -1,6 +1,6 @@
 # Thaai Clinic — handoff notes
 
-Last updated: 2026-12-09. Read this first if you are picking the project up in a new session or handing it to another developer.
+Last updated: 2026-12-10. Read this first if you are picking the project up in a new session or handing it to another developer.
 
 ## What this is
 
@@ -8,10 +8,15 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
 
 **Stack:**
 - React 19, Vite 6, Tailwind CSS v4 (tokens live in `@theme` in `src/index.css`), `motion` (`motion/react`), lucide-react (used sparingly)
-- Backend: Supabase (moving to Cloudflare, see below)
-- Hosting: Vercel
+- Backend: **Cloudflare Worker + D1** (`worker/`, `wrangler.jsonc`). The code is done and tested locally, but **not deployed yet**; see `docs/CLOUDFLARE_MIGRATION.md`. Production still runs the old Supabase build on Vercel until then.
+- Hosting: Vercel today; the same Cloudflare Worker will serve the site after the switch
 
-**Commands:** `npm i`, then `npm run dev` (port 3000), `npm run build`, `npm run lint` (which runs `tsc --noEmit`).
+**Commands:** `npm i`, then:
+- `npm run dev`: Vite only, port 3000
+- `npm run cf:dev`: site and API on :8787, needs `.dev.vars`
+- `npm run build`
+- `npm run lint`: typechecks the app and the worker
+- `npm run deploy`
 
 ## How the app is put together
 
@@ -24,7 +29,7 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
   - `llms.txt` exists in two places: the repo root and `public/`. Keep both in sync.
 - **Data:**
   - Tips, records and notifications are local seed data kept in localStorage (`thaai_*` keys, see `App.tsx`).
-  - Appointments and the admin dashboard go through `src/lib/appointments.ts` to Supabase.
+  - Appointments and the admin dashboard go through `src/lib/appointments.ts`, then `src/lib/api.ts`, to the Worker at `/api/*`, which uses D1.
   - Clinic hours are defined once in `src/lib/clinicHours.ts` (morning 8–1, evening 5–11, IST).
 
 ## Design system (keep to it)
@@ -84,8 +89,14 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
 
 ## Next up (in priority order)
 
-1. **Cloudflare backend migration.** Follow `docs/CLOUDFLARE_MIGRATION.md`; it is about 1–2 days of work. Until it is done, add the keep-awake GitHub Action from that doc so Supabase does not pause after 7 idle days and break booking and the admin dashboard.
-2. **Bundle size.** It is about 214 KB gzipped, mostly `motion` and Supabase. Lazy-load the admin, booking and credits screens with `React.lazy`. Supabase drops out after the migration.
+1. **Deploy the Cloudflare backend.** The code is written and passes 27 local API checks plus a browser booking test. Follow the "Deploy runbook" in `docs/CLOUDFLARE_MIGRATION.md`:
+   - create the D1 database and set the secrets
+   - export the data from Supabase with `worker/scripts/export-from-supabase.sql` and import it
+   - run `npm run deploy`
+   - move the domain
+
+   Don't merge this branch to main while Vercel is still production: the new frontend calls `/api`, and Vercel doesn't have it.
+2. **Bundle size.** It is now 154 KB gzipped after Supabase was removed. Lazy-load the admin, booking and credits screens with `React.lazy`.
 3. **Remaining screens that still use the old look:**
    - `AppointmentsScreen`, `BookAppointmentScreen`, `HealthRecordsScreen`, `NotificationsDrawer`, `WelcomeScreen`, `AdminScreen`
    - The ALL-CAPS labels on `CreditsScreen`
@@ -100,5 +111,6 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
 - **Unit testing:** there are no tests. Checks are `npm run lint` and `npm run build`, plus screenshots taken with Playwright at a 390×844 viewport.
 - **Splash screen:** it shows unless `localStorage.thaai_visited` is set. Set it before taking screenshots.
 - **Animating percentages:** motion's percentage keyframes resolve wrongly for the credits roll, which is why it uses the CSS animation `animate-credits-roll`.
-- **The admin password:** it is only in Supabase Auth, as `<username>@thaaiclinic.com`. Do not commit it. After the migration it becomes a Worker secret.
-- **`.env.example`:** it contains the Supabase URL and the publishable anon key. These are meant to be public; there is no service key in the repo.
+- **The admin login:** after the switch, the username is `vars.ADMIN_USERNAME` in `wrangler.jsonc` (default `doctor`; a `@thaaiclinic.com` suffix is accepted). The password is stored only as a PBKDF2 hash in the Worker secret `ADMIN_PASSWORD_HASH`. Change it by running `npm run admin:hash` and then `wrangler secret put` again.
+- **`seed.sql` contains patient data.** It is git-ignored; never commit it.
+- **`.dev.vars`** holds local secrets and is git-ignored.

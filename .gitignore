@@ -11,3 +11,8 @@ coverage/
 .vscode/
 .idea/
 
+
+# Cloudflare
+.dev.vars
+.wrangler/
+worker/migrations/seed.sql

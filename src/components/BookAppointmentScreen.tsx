@@ -22,7 +22,7 @@ import {
   getAvailableSlots,
   type AvailabilitySlot,
 } from '../lib/appointments';
-import { isSupabaseConfigured } from '../lib/supabase';
+import { isBackendConfigured } from '../lib/api';
 
 interface BookAppointmentScreenProps {
   onBack: () => void;
@@ -75,7 +75,7 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
     setSelectedDate(dates[0]);
     setSelectedSlotId(null);
     setSelectedTime(null);
-    if (!isSupabaseConfigured) return;
+    if (!isBackendConfigured) return;
 
     let cancelled = false;
     setIsLoadingSlots(true);
@@ -342,14 +342,14 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
               {errorMessage}
             </p>
           )}
-          {!isSupabaseConfigured && (
+          {!isBackendConfigured && (
             <p className="w-full rounded-xl bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800">
               Online booking is being connected. Please call or WhatsApp the clinic to book for now.
             </p>
           )}
           <button
             onClick={handleConfirm}
-            disabled={isBooking || !isSupabaseConfigured || !selectedSlotId}
+            disabled={isBooking || !isBackendConfigured || !selectedSlotId}
             className="w-full bg-pink-600 hover:bg-pink-700 active:scale-[0.98] text-white font-extrabold py-4 rounded-2xl flex items-center justify-center gap-2 shadow-lg shadow-pink-200 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="text-base">{isBooking ? 'Booking…' : 'Confirm Appointment'}</span>

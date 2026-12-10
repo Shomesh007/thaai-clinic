@@ -1,0 +1,30 @@
+{
+  // Thaai Clinic: one Worker serves the built SPA (dist/) and the /api backend.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "thaai-clinic",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Unknown paths fall back to index.html (client-side routes).
+    "not_found_handling": "single-page-application",
+    // /credits serves dist/credits/index.html without redirecting to /credits/.
+    "html_handling": "drop-trailing-slash",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "thaai-clinic",
+      // Replace with the id printed by `npx wrangler d1 create thaai-clinic`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "vars": {
+    "ADMIN_USERNAME": "doctor",
+    "ADMIN_DISPLAY_NAME": "Dr. Sakthimaindan"
+  },
+  "observability": { "enabled": true }
+}

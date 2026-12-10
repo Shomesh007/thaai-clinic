@@ -7,6 +7,7 @@ import {
   formatDateLabel,
   formatTimeLabel,
   getAdminAppointments,
+  getAdminSession,
   getAdminSlots,
   setAdminSlotAvailability,
   signInAdmin,
@@ -15,7 +16,7 @@ import {
   type AdminAppointment,
   type AvailabilitySlot,
 } from '../lib/appointments';
-import { isSupabaseConfigured, requireSupabase } from '../lib/supabase';
+import { isBackendConfigured } from '../lib/api';
 import type { Appointment } from '../types';
 
 type DashboardTab = 'appointments' | 'availability';
@@ -69,25 +70,13 @@ export const AdminScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
     let cancelled = false;
     void (async () => {
-      const { data } = await requireSupabase().auth.getSession();
-      if (!cancelled && data.session) {
-        try {
-          const { data: profile } = await requireSupabase()
-            .from('admin_profiles')
-            .select('display_name')
-            .eq('user_id', data.session.user.id)
-            .maybeSingle();
-          if (!profile) throw new Error('Not an admin session');
-          setDisplayName(profile.display_name || 'Doctor');
-          setIsSignedIn(true);
-          await loadDashboard();
-        } catch {
-          // A persisted non-admin session is cleared by signInAdmin when necessary.
-        }
-      }
+      const name = await getAdminSession();
+      if (cancelled || !name) return;
+      setDisplayName(name);
+      setIsSignedIn(true);
+      await loadDashboard();
     })();
     return () => { cancelled = true; };
   }, []);
@@ -222,8 +211,8 @@ export const AdminScreen: React.FC = () => {
     }
   }, [offlineSlots, offlineSlotId]);
 
-  if (!isSupabaseConfigured) {
-    return <div className="flex-1 overflow-y-auto bg-slate-50 p-6"><Notice text="The admin service is not configured. Add the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY environment variables before using this page." /></div>;
+  if (!isBackendConfigured) {
+    return <div className="flex-1 overflow-y-auto bg-slate-50 p-6"><Notice text="The admin dashboard is paused while the clinic system is being updated. Please try again shortly." /></div>;
   }
 
   if (!isSignedIn) {
@@ -236,7 +225,7 @@ export const AdminScreen: React.FC = () => {
             <p className="mt-1 text-sm text-slate-500">Sign in to manage appointment times and bookings.</p>
           </div>
           <form onSubmit={handleLogin} className="space-y-4">
-            <label className="block text-xs font-bold text-slate-600">Username or email<input required type="text" autoCapitalize="none" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="sakthi" className="mt-1 h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-pink-500" /></label>
+            <label className="block text-xs font-bold text-slate-600">Username<input required type="text" autoCapitalize="none" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="sakthi" className="mt-1 h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-pink-500" /></label>
             <label className="block text-xs font-bold text-slate-600">Password<input required type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-1 h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-pink-500" /></label>
             {errorMessage && <Notice text={errorMessage} tone="error" />}
             <button disabled={isSubmitting} className="flex h-12 w-full items-center justify-center rounded-xl bg-pink-600 text-sm font-extrabold text-white shadow-lg shadow-pink-200 disabled:opacity-50">{isSubmitting ? 'Signing in…' : 'Sign in'}</button>
