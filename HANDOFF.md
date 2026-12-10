@@ -87,9 +87,69 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
   - `src/utils/preloadImages.ts`: stopped preloading the unused icon PNGs.
   - `docs/CLOUDFLARE_MIGRATION.md`: the backend migration plan.
 
+## Deploy to Cloudflare (step by step)
+
+Status: the code is on branch `claude/affectionate-wright-80we95` and tested locally. **Nothing is deployed yet.** Do these steps on your own computer, from the repo folder. Full detail is in `docs/CLOUDFLARE_MIGRATION.md`.
+
+1. **Get the code and log in**
+   ```bash
+   git checkout claude/affectionate-wright-80we95 && git pull
+   npm ci
+   npx wrangler login            # opens the browser; pick your Cloudflare account
+   ```
+2. **Create the database**
+   ```bash
+   npx wrangler d1 create thaai-clinic
+   ```
+   Copy the printed `database_id` into `wrangler.jsonc`, replacing the `00000000-…` placeholder. Commit that change.
+   ```bash
+   npm run db:migrate            # creates the tables in the remote D1
+   ```
+3. **Set the admin password and session secret.** These are never committed.
+   ```bash
+   npm run admin:hash -- 'CHOOSE-A-STRONG-PASSWORD'   # prints pbkdf2$100000$...
+   npx wrangler secret put ADMIN_PASSWORD_HASH        # paste the printed value
+   openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
+   ```
+   The admin username is `doctor`. To change it, edit `vars.ADMIN_USERNAME` in `wrangler.jsonc`.
+4. **Copy the existing bookings from Supabase**
+   1. Open the Supabase dashboard for the clinic project (ref `gciqklbfmcxxbxoyntox`) → SQL Editor.
+   2. Paste and run `worker/scripts/export-from-supabase.sql`.
+   3. Copy every row of the `stmt` column into a new file, `worker/migrations/seed.sql`. It contains patient data, is git-ignored, and must never be committed.
+   4. Load it:
+      ```bash
+      npx wrangler d1 execute thaai-clinic --remote --file=worker/migrations/seed.sql
+      ```
+5. **Deploy**
+   ```bash
+   npm run deploy                # builds the site and deploys the Worker
+   ```
+   It prints a `https://thaai-clinic.<your-subdomain>.workers.dev` URL.
+6. **Check it on that URL**
+   - Open `/book-appointment` and book a test slot.
+   - Log in at `/admin` (`doctor` + your password). You should see the test booking; cancel it.
+   - Open `/credits` and `/about-doctor` and make sure they load.
+7. **Move the domain**
+   1. In the Cloudflare dashboard, add the site `thaaiclinic.com` if it isn't there, and switch the nameservers at your registrar to Cloudflare's.
+   2. Go to Workers & Pages → `thaai-clinic` → Settings → Domains & Routes → add `thaaiclinic.com` and `www.thaaiclinic.com`.
+   3. Add a redirect rule from `www.thaaiclinic.com/*` to `https://thaaiclinic.com/$1` (301).
+   4. For zero downtime: just before the switch, redeploy the old Vercel site with the env var `VITE_BOOKING_DISABLED=true`, so online booking shows "call the clinic", and redo step 4 so you don't miss late bookings.
+8. **Merge and clean up**
+   - Merge the branch to `main` only after the domain points to Cloudflare.
+   - After a quiet week, remove the domain from Vercel, then delete the Vercel and Supabase projects and `vercel.json`.
+9. **Optional: bot protection**
+   1. Go to Turnstile in the dashboard and add a widget for `thaaiclinic.com`.
+   2. Add the widget to the booking confirm step. It passes `turnstileToken` to `createAppointment()`.
+   3. Then run `npx wrangler secret put TURNSTILE_SECRET`.
+
+**Troubleshooting**
+- `npx wrangler tail` streams live Worker logs.
+- An admin `401` means a wrong password or an expired session; log in again.
+- A booking `409` means the slot was just taken.
+
 ## Next up (in priority order)
 
-1. **Deploy the Cloudflare backend.** The code is written and passes 27 local API checks plus a browser booking test. Follow the "Deploy runbook" in `docs/CLOUDFLARE_MIGRATION.md`:
+1. **Deploy the Cloudflare backend.** The code is written and passes 27 local API checks plus a browser booking test. Follow "Deploy to Cloudflare (step by step)" above:
    - create the D1 database and set the secrets
    - export the data from Supabase with `worker/scripts/export-from-supabase.sql` and import it
    - run `npm run deploy`
