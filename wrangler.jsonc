@@ -23,7 +23,7 @@
     }
   ],
   "vars": {
-    "ADMIN_USERNAME": "doctor",
+    "ADMIN_USERNAME": "thaiclinic",
     "ADMIN_DISPLAY_NAME": "Dr. Sakthimaindan"
   },
   "observability": { "enabled": true }

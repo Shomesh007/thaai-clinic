@@ -89,7 +89,14 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
 
 ## Deploy to Cloudflare (step by step)
 
-Status: the code is on branch `claude/affectionate-wright-80we95` and tested locally. **Nothing is deployed yet.** Do these steps on your own computer, from the repo folder. Full detail is in `docs/CLOUDFLARE_MIGRATION.md`.
+**Status (2026-12-10): steps 1–6 are done.**
+- The Worker is live at https://thaai-clinic.beatchain.workers.dev (Cloudflare account gurugsv777, D1 `thaai-clinic`, id `b739d327-0141-413a-98aa-9e4d2be403ec`, APAC).
+- The remote migration has run. `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` are set as Worker secrets. The admin username is now `thaiclinic` (`vars.ADMIN_USERNAME`).
+- **Step 4 was skipped:** the old Supabase project (`gciqklbfmcxxbxoyntox`) no longer exists, and the owner chose to start fresh. D1 starts empty, so the doctor adds available times in `/admin`.
+- Checked on workers.dev: health, wrong password gives 401, login, add a slot, public booking, a second booking of the same slot gives 409, admin sees the booking, cancel, and `/`, `/credits`, `/about-doctor`, `/book-appointment` and `/admin` return 200. The test rows were deleted afterwards.
+- **Next:** step 7 (move the domain), then step 8 (merge). Until then thaaiclinic.com is the old Vercel build, and its booking is broken because its Supabase backend is gone.
+
+The original steps follow for reference. Full detail is in `docs/CLOUDFLARE_MIGRATION.md`.
 
 1. **Get the code and log in**
    ```bash
@@ -111,7 +118,7 @@ Status: the code is on branch `claude/affectionate-wright-80we95` and tested loc
    npx wrangler secret put ADMIN_PASSWORD_HASH        # paste the printed value
    openssl rand -base64 48 | npx wrangler secret put SESSION_SECRET
    ```
-   The admin username is `doctor`. To change it, edit `vars.ADMIN_USERNAME` in `wrangler.jsonc`.
+   The admin username is `thaiclinic`. To change it, edit `vars.ADMIN_USERNAME` in `wrangler.jsonc`.
 4. **Copy the existing bookings from Supabase**
    1. Open the Supabase dashboard for the clinic project (ref `gciqklbfmcxxbxoyntox`) → SQL Editor.
    2. Paste and run `worker/scripts/export-from-supabase.sql`.
@@ -171,6 +178,6 @@ Status: the code is on branch `claude/affectionate-wright-80we95` and tested loc
 - **Unit testing:** there are no tests. Checks are `npm run lint` and `npm run build`, plus screenshots taken with Playwright at a 390×844 viewport.
 - **Splash screen:** it shows unless `localStorage.thaai_visited` is set. Set it before taking screenshots.
 - **Animating percentages:** motion's percentage keyframes resolve wrongly for the credits roll, which is why it uses the CSS animation `animate-credits-roll`.
-- **The admin login:** after the switch, the username is `vars.ADMIN_USERNAME` in `wrangler.jsonc` (default `doctor`; a `@thaaiclinic.com` suffix is accepted). The password is stored only as a PBKDF2 hash in the Worker secret `ADMIN_PASSWORD_HASH`. Change it by running `npm run admin:hash` and then `wrangler secret put` again.
+- **The admin login:** after the switch, the username is `vars.ADMIN_USERNAME` in `wrangler.jsonc` (now `thaiclinic`; a `@thaaiclinic.com` suffix is accepted). The password is stored only as a PBKDF2 hash in the Worker secret `ADMIN_PASSWORD_HASH`. Change it by running `npm run admin:hash` and then `wrangler secret put` again.
 - **`seed.sql` contains patient data.** It is git-ignored; never commit it.
 - **`.dev.vars`** holds local secrets and is git-ignored.
