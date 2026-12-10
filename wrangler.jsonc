@@ -18,7 +18,7 @@
       "binding": "DB",
       "database_name": "thaai-clinic",
       // Replace with the id printed by `npx wrangler d1 create thaai-clinic`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b739d327-0141-413a-98aa-9e4d2be403ec",
       "migrations_dir": "worker/migrations"
     }
   ],
