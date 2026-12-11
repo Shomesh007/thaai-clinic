@@ -407,7 +407,8 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
             </div>
 
             <p className="text-[11px] text-gray-500">
-              An SMS confirmation with clinic directions has been sent to {bookedDetails.patientPhone}.
+              Please save your reference ID and show it at the clinic. To change or cancel, call{' '}
+              <a href="tel:+918610448427" className="font-bold text-pink-600">+91 86104 48427</a>.
             </p>
 
             <button

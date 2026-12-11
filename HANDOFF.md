@@ -104,7 +104,7 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
   - Step 8: merge to `main`.
   - After a quiet week: remove the domain from Vercel, then delete the Vercel project and `vercel.json`.
   - Rotate the admin password, because it was shared in chat.
-  - Fix the "SMS confirmation has been sent" text in `BookAppointmentScreen.tsx`. No SMS is ever sent.
+  - Done: the booking confirmation no longer claims an SMS was sent; it asks the patient to keep the reference ID and gives the clinic number.
 
 The original steps follow for reference. Full detail is in `docs/CLOUDFLARE_MIGRATION.md`.
 
