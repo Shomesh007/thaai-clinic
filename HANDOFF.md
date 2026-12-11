@@ -89,12 +89,22 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
 
 ## Deploy to Cloudflare (step by step)
 
-**Status (2026-12-10): steps 1–6 are done.**
+**Status (2026-12-11): steps 1–7 are done. thaaiclinic.com is live on the Cloudflare Worker.**
 - The Worker is live at https://thaai-clinic.beatchain.workers.dev (Cloudflare account gurugsv777, D1 `thaai-clinic`, id `b739d327-0141-413a-98aa-9e4d2be403ec`, APAC).
 - The remote migration has run. `ADMIN_PASSWORD_HASH` and `SESSION_SECRET` are set as Worker secrets. The admin username is now `thaiclinic` (`vars.ADMIN_USERNAME`).
 - **Step 4 was skipped:** the old Supabase project (`gciqklbfmcxxbxoyntox`) no longer exists, and the owner chose to start fresh. D1 starts empty, so the doctor adds available times in `/admin`.
 - Checked on workers.dev: health, wrong password gives 401, login, add a slot, public booking, a second booking of the same slot gives 409, admin sees the booking, cancel, and `/`, `/credits`, `/about-doctor`, `/book-appointment` and `/admin` return 200. The test rows were deleted afterwards.
-- **Next:** step 7 (move the domain), then step 8 (merge). Until then thaaiclinic.com is the old Vercel build, and its booking is broken because its Supabase backend is gone.
+- **Domain (step 7, 2026-12-11):**
+  - The nameservers are Cloudflare's (`donna`/`kolton.ns.cloudflare.com`). The registrar is still Hostinger.
+  - The old Vercel A/CNAME records were deleted. The TXT google-site-verification record was kept.
+  - The Worker custom domains are `thaaiclinic.com` and `www.thaaiclinic.com`.
+  - The redirect rule "www to apex (301)" (`http_request_dynamic_redirect`) sends `www` to `https://thaaiclinic.com` + path, keeping the query string.
+  - Checked on the real domain: `/api/health` is ok, `www` gives a 301, login, add a slot, book, a second booking gives 409, cancel. The test rows were deleted.
+- **Next:**
+  - Step 8: merge to `main`.
+  - After a quiet week: remove the domain from Vercel, then delete the Vercel project and `vercel.json`.
+  - Rotate the admin password, because it was shared in chat.
+  - Fix the "SMS confirmation has been sent" text in `BookAppointmentScreen.tsx`. No SMS is ever sent.
 
 The original steps follow for reference. Full detail is in `docs/CLOUDFLARE_MIGRATION.md`.
 
