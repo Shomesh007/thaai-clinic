@@ -5,6 +5,12 @@ import generalConsultationIcon from '../assets/general_consulation.png';
 import homeBg from '../assets/home-bg.png';
 import mainServicesImg from '../assets/main_services.png';
 import respiratoryCareIcon from '../assets/respiratory_care.png';
+import bookApptIcon from '../assets/book_appointment.png';
+import myApptsIcon from '../assets/my_appointments.png';
+import consultNowIcon from '../assets/consult_now.png';
+import healthRecordsIcon from '../assets/health_records.png';
+import healthTipsIcon from '../assets/health_tips.png';
+import clinicInfoIcon from '../assets/clinic_info.png';
 
 /** Critical assets required for the initial Welcome / Splash screen */
 export const SPLASH_IMAGES = [
@@ -20,6 +26,12 @@ export const SPLASH_IMAGES = [
 export const REMAINING_IMAGES = [
   drSakthiImage,
   homeBg,
+  bookApptIcon,
+  myApptsIcon,
+  consultNowIcon,
+  healthRecordsIcon,
+  healthTipsIcon,
+  clinicInfoIcon,
   mainServicesImg,
 ];
 

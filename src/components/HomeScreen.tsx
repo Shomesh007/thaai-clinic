@@ -4,17 +4,16 @@ import { motion } from 'motion/react';
 import { Appointment, TabType } from '../types';
 import homeBg from '../assets/home-bg.png';
 import drSakthiImage from '../assets/dr_sakthi_image.jpeg';
+import bookApptIcon from '../assets/book_appointment.png';
+import myApptsIcon from '../assets/my_appointments.png';
+import consultNowIcon from '../assets/consult_now.png';
+import healthRecordsIcon from '../assets/health_records.png';
+import healthTipsIcon from '../assets/health_tips.png';
+import clinicInfoIcon from '../assets/clinic_info.png';
 import { BuiltByBadge } from './ui/BuiltByBadge';
 import { EASE_OUT, fadeUp, stagger } from './ui/Motion';
-import { Kolam, KolamMark } from './ui/Kolam';
+import { Kolam } from './ui/Kolam';
 import { DayStrip, OpenStatusPill } from './ui/OpenStatus';
-
-const TILES: { tab: TabType; label: string; note: string; cls: string; dot: string }[] = [
-  { tab: 'consult-now', label: 'Consult now', note: 'Call or video', cls: 'bg-[#EAF4EE] text-[#1F5A41]', dot: 'bg-leaf' },
-  { tab: 'appointments', label: 'My visits', note: 'Upcoming & past', cls: 'bg-white text-plum', dot: 'bg-rose' },
-  { tab: 'health-tips', label: 'Health tips', note: 'From the doctor', cls: 'bg-[#FDF3DC] text-[#6B4A06]', dot: 'bg-turmeric' },
-  { tab: 'health-records', label: 'Records', note: 'Reports & notes', cls: 'bg-[#F3E9EE] text-plum', dot: 'bg-plum' },
-];
 
 /** Upcoming visit as a calendar leaf: big date numeral, time in display type. */
 const UpcomingCard: React.FC<{ appt: Appointment; onOpen: () => void }> = ({ appt, onOpen }) => {
@@ -162,42 +161,111 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </motion.div>
         )}
 
-        {/* Quick access: typographic bento, no clip-art */}
+        {/* BEGIN: Quick Access Section */}
         <div>
-          <h2 className="font-display text-[19px] font-bold text-plum tracking-[-0.02em] mb-3 px-1 flex items-center gap-1.5">
-            <KolamMark className="w-4 h-4 text-rose" /> What do you need today?
-          </h2>
-          <motion.div variants={stagger(0.12, 0.06)} initial="hidden" animate="show" className="grid grid-cols-2 gap-2.5">
+          <h2 className="text-xs sm:text-sm font-bold text-indigo-950 mb-2.5 px-1">Quick Access</h2>
+          <motion.div variants={stagger(0.15, 0.06)} initial="hidden" animate="show" className="grid grid-cols-3 gap-2.5">
+            {/* 1. Book Appointment */}
             <motion.button
               variants={fadeUp}
-              whileTap={{ scale: 0.97 }}
+              whileTap={{ scale: 0.94 }}
               onClick={() => setActiveTab('book-appointment')}
-              className="col-span-2 relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#FF2D75] via-rose to-[#AD1457] text-white p-4 text-left min-h-[112px]"
+              className="bg-white border border-gray-100/80 rounded-2xl p-3 flex flex-col items-center text-center shadow-2xs hover:shadow-md hover:border-pink-200 transition-[box-shadow,border-color] group"
             >
-              <Kolam n={3} step={14} stroke="rgba(255,255,255,0.5)" dot="rgba(255,255,255,0.8)" className="absolute -right-10 -top-10 w-44 h-44 opacity-40" draw delay={0.3} />
-              <span className="relative block text-[12px] font-semibold text-white/75">Takes under a minute</span>
-              <span className="relative block font-display text-[24px] font-bold leading-[1.05] tracking-[-0.02em] mt-1">
-                Book an
-                <br />
-                appointment
-              </span>
-              <span className="absolute right-4 bottom-4 w-9 h-9 rounded-full bg-white text-rose flex items-center justify-center font-bold text-lg" aria-hidden="true">
-                →
+              <img
+                src={bookApptIcon}
+                alt="Book appointment with Dr. Sakthimaindan at Thaai Clinic Karaikal"
+                className="w-12 h-12 object-contain mb-1.5 transition-transform group-hover:scale-105"
+              />
+              <span className="text-[11px] font-bold text-gray-800 group-hover:text-pink-600 leading-snug">
+                Book<br />Appointment
               </span>
             </motion.button>
-            {TILES.map((t) => (
-              <motion.button
-                key={t.tab}
-                variants={fadeUp}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => setActiveTab(t.tab)}
-                className={`relative overflow-hidden rounded-[22px] p-3.5 text-left min-h-[96px] flex flex-col justify-between ${t.cls}`}
-              >
-                <span className="text-[11px] font-semibold opacity-70">{t.note}</span>
-                <span className="font-display text-[17px] font-bold leading-[1.1] tracking-[-0.01em]">{t.label}</span>
-                <span className={`absolute right-3 top-3 w-2 h-2 rounded-full ${t.dot}`} aria-hidden="true" />
-              </motion.button>
-            ))}
+
+            {/* 2. My Appointments */}
+            <motion.button
+              variants={fadeUp}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setActiveTab('appointments')}
+              className="bg-white border border-gray-100/80 rounded-2xl p-3 flex flex-col items-center text-center shadow-2xs hover:shadow-md hover:border-blue-200 transition-[box-shadow,border-color] group"
+            >
+              <img
+                src={myApptsIcon}
+                alt="View my appointments at Thaai Clinic"
+                className="w-12 h-12 object-contain mb-1.5 transition-transform group-hover:scale-105"
+              />
+              <span className="text-[11px] font-bold text-gray-800 group-hover:text-blue-600 leading-snug">
+                My<br />Appointments
+              </span>
+            </motion.button>
+
+            {/* 3. Consult Now */}
+            <motion.button
+              variants={fadeUp}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setActiveTab('consult-now')}
+              className="bg-white border border-gray-100/80 rounded-2xl p-3 flex flex-col items-center text-center shadow-2xs hover:shadow-md hover:border-emerald-200 transition-[box-shadow,border-color] group"
+            >
+              <img
+                src={consultNowIcon}
+                alt="Consult now with general physician in Karaikal"
+                className="w-12 h-12 object-contain mb-1.5 transition-transform group-hover:scale-105"
+              />
+              <span className="text-[11px] font-bold text-gray-800 group-hover:text-emerald-600 leading-snug">
+                Consult<br />Now
+              </span>
+            </motion.button>
+
+            {/* 4. Health Records */}
+            <motion.button
+              variants={fadeUp}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setActiveTab('health-records')}
+              className="bg-white border border-gray-100/80 rounded-2xl p-3 flex flex-col items-center text-center shadow-2xs hover:shadow-md hover:border-indigo-200 transition-[box-shadow,border-color] group"
+            >
+              <img
+                src={healthRecordsIcon}
+                alt="Access health records at Thaai Clinic Karaikal"
+                className="w-12 h-12 object-contain mb-1.5 transition-transform group-hover:scale-105"
+              />
+              <span className="text-[11px] font-bold text-gray-800 group-hover:text-indigo-600 leading-snug">
+                Health<br />Records
+              </span>
+            </motion.button>
+
+            {/* 5. Health Tips */}
+            <motion.button
+              variants={fadeUp}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setActiveTab('health-tips')}
+              className="bg-white border border-gray-100/80 rounded-2xl p-3 flex flex-col items-center text-center shadow-2xs hover:shadow-md hover:border-amber-200 transition-[box-shadow,border-color] group"
+            >
+              <img
+                src={healthTipsIcon}
+                alt="Health tips and wellness advice from Dr. Sakthimaindan"
+                className="w-12 h-12 object-contain mb-1.5 transition-transform group-hover:scale-105"
+              />
+              <span className="text-[11px] font-bold text-gray-800 group-hover:text-amber-600 leading-snug">
+                Health<br />Tips
+              </span>
+            </motion.button>
+
+            {/* 6. Clinic Info */}
+            <motion.button
+              variants={fadeUp}
+              whileTap={{ scale: 0.94 }}
+              onClick={() => setActiveTab('clinic-info')}
+              className="bg-white border border-gray-100/80 rounded-2xl p-3 flex flex-col items-center text-center shadow-2xs hover:shadow-md hover:border-purple-200 transition-[box-shadow,border-color] group"
+            >
+              <img
+                src={clinicInfoIcon}
+                alt="Thaai Clinic information, address, and timings in Karaikal"
+                className="w-12 h-12 object-contain mb-1.5 transition-transform group-hover:scale-105"
+              />
+              <span className="text-[11px] font-bold text-gray-800 group-hover:text-purple-600 leading-snug">
+                Clinic<br />Info
+              </span>
+            </motion.button>
           </motion.div>
         </div>
 
