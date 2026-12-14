@@ -22,6 +22,9 @@ export interface Env {
   ADMIN_DISPLAY_NAME?: string;
   /** Optional. When set, online bookings must carry a valid Turnstile token. */
   TURNSTILE_SECRET?: string;
+  /** Rate limiters from wrangler.jsonc ("ratelimits"). */
+  LOGIN_LIMITER: RateLimit;
+  BOOKING_LIMITER: RateLimit;
 }
 
 type AppContext = Context<{ Bindings: Env }>;
@@ -77,6 +80,16 @@ function referenceCode(prefix: string): string {
 
 function isUniqueViolation(err: unknown): boolean {
   return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
+}
+
+/**
+ * Throws 429 once this IP has used up its allowance on the given limiter.
+ * Counts are per Cloudflare location and reset every minute.
+ */
+async function rateLimit(c: AppContext, limiter: RateLimit, scope: string, message: string): Promise<void> {
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+  const { success } = await limiter.limit({ key: `${scope}:${ip}` });
+  if (!success) throw new HttpError(429, message);
 }
 
 async function verifyTurnstile(env: Env, token: unknown, ip: string | undefined): Promise<void> {
@@ -135,7 +148,10 @@ app.use('*', secureHeaders(), async (c, next) => {
 });
 
 app.onError((err, c) => {
-  if (err instanceof HttpError) return c.json({ error: err.message }, err.status);
+  if (err instanceof HttpError) {
+    if (err.status === 429) c.header('Retry-After', '60');
+    return c.json({ error: err.message }, err.status);
+  }
   console.error(err);
   return c.json({ error: 'Something went wrong. Please try again.' }, 500);
 });
@@ -160,6 +176,7 @@ app.get('/slots', async (c) => {
 
 // Public: online booking. Date and time always come from the slot itself.
 app.post('/appointments', async (c) => {
+  await rateLimit(c, c.env.BOOKING_LIMITER, 'booking', 'Too many bookings from this connection. Please wait a minute and try again, or call the clinic.');
   const b = await body(c);
   await verifyTurnstile(c.env, b.turnstileToken, c.req.header('CF-Connecting-IP'));
   // Same checks as the booking form, so the doctor can always reach the patient.
@@ -183,6 +200,7 @@ app.post('/appointments', async (c) => {
 // ---------- admin auth ----------
 
 app.post('/admin/login', async (c) => {
+  await rateLimit(c, c.env.LOGIN_LIMITER, 'login', 'Too many sign-in attempts. Please wait a minute and try again.');
   const b = await body(c);
   const username = str(b.username, 'Username', 1, 200).toLowerCase().replace(/@thaaiclinic\.com$/, '');
   const password = typeof b.password === 'string' ? b.password : '';

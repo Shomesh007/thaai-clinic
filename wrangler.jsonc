@@ -22,6 +22,22 @@
       "migrations_dir": "worker/migrations"
     }
   ],
+  // Per-IP limits, counted at each Cloudflare location. Periods can only be 10 or 60 seconds.
+  // namespace_id is shared across the whole Cloudflare account, so keep these unique.
+  "ratelimits": [
+    {
+      // Admin sign-in attempts: 5 a minute per IP (slows password guessing).
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "830101",
+      "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      // Online bookings: 5 a minute per IP (stops a script filling every slot at once).
+      "name": "BOOKING_LIMITER",
+      "namespace_id": "830102",
+      "simple": { "limit": 5, "period": 60 }
+    }
+  ],
   "vars": {
     "ADMIN_USERNAME": "thaiclinic",
     "ADMIN_DISPLAY_NAME": "Dr. Sakthimaindan"
