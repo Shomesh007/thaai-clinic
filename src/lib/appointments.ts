@@ -90,6 +90,14 @@ export async function createAppointment(input: {
   };
 }
 
+/**
+ * Cancels the patient's own booking on the server, freeing the slot.
+ * `phone` must be the number as the server returned it at booking time.
+ */
+export async function cancelAppointment(reference: string, phone: string): Promise<void> {
+  await api('/appointments/cancel', { method: 'POST', body: { reference, phone } });
+}
+
 /** Returns the admin display name if a valid session cookie exists, else null. */
 export async function getAdminSession(): Promise<string | null> {
   try {
@@ -128,8 +136,10 @@ export async function removeAdminSlot(id: string): Promise<void> {
   await setAdminSlotAvailability(id, false);
 }
 
-export async function closeAdminDate(date: string): Promise<void> {
-  await api('/admin/close-date', { method: 'POST', body: { date } });
+/** Closes a day for online booking. Returns the bookings already made for it. */
+export async function closeAdminDate(date: string): Promise<AdminAppointment[]> {
+  const res = await api<{ affected?: AdminAppointment[] }>('/admin/close-date', { method: 'POST', body: { date } });
+  return res.affected ?? [];
 }
 
 export async function getAdminAppointments(): Promise<AdminAppointment[]> {

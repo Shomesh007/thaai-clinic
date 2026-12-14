@@ -44,6 +44,7 @@ export const AdminScreen: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [warningMessage, setWarningMessage] = useState('');
   const [slotDate, setSlotDate] = useState(todayKey);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('09:30');
@@ -109,7 +110,7 @@ export const AdminScreen: React.FC = () => {
     event.preventDefault();
     setIsSubmitting(true);
     setErrorMessage('');
-    setSuccessMessage('');
+    setSuccessMessage(''); setWarningMessage('');
     try {
       await addAdminSlot({ date: slotDate, startTime, endTime });
       setSuccessMessage('Availability added.');
@@ -134,10 +135,18 @@ export const AdminScreen: React.FC = () => {
   const handleCloseDateValue = async (date: string) => {
     setErrorMessage('');
     setSuccessMessage('');
+    setWarningMessage('');
     try {
-      await closeAdminDate(date);
+      const affected = await closeAdminDate(date);
       setSlots((current) => current.map((slot) => slot.slot_date === date ? { ...slot, is_available: false } : slot));
       setSuccessMessage(`${formatDateLabel(date).full} is closed for online bookings.`);
+      if (affected.length) {
+        // Closing a day doesn't cancel existing bookings: list who to call.
+        setWarningMessage(
+          `${affected.length === 1 ? '1 patient is' : `${affected.length} patients are`} already booked that day. Please call them, then cancel their booking below:\n` +
+            affected.map((a) => `• ${formatTimeLabel(a.appointment_time)}: ${a.patient_name}, ${a.patient_phone}`).join('\n'),
+        );
+      }
     } catch (error: unknown) {
       setErrorMessage(error instanceof Error ? error.message : 'Unable to close this date.');
     }
@@ -169,7 +178,7 @@ export const AdminScreen: React.FC = () => {
     }
     setIsSubmitting(true);
     setErrorMessage('');
-    setSuccessMessage('');
+    setSuccessMessage(''); setWarningMessage('');
     try {
       await createAdminAppointment({
         slotId: slot.id,
@@ -244,6 +253,7 @@ export const AdminScreen: React.FC = () => {
       <div className="space-y-5 p-5">
         {errorMessage && <Notice text={errorMessage} tone="error" />}
         {successMessage && <Notice text={successMessage} tone="success" />}
+        {warningMessage && <Notice text={warningMessage} tone="warning" />}
         <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white p-1 shadow-sm">
           <button onClick={() => setActiveTab('appointments')} className={`rounded-xl px-3 py-3 text-xs font-extrabold ${activeTab === 'appointments' ? 'bg-pink-600 text-white' : 'text-slate-500'}`}>Appointments ({appointments.length})</button>
           <button onClick={() => setActiveTab('availability')} className={`rounded-xl px-3 py-3 text-xs font-extrabold ${activeTab === 'availability' ? 'bg-pink-600 text-white' : 'text-slate-500'}`}>Available times ({slots.length})</button>
@@ -324,7 +334,7 @@ export const AdminScreen: React.FC = () => {
   );
 };
 
-function Notice({ text, tone = 'info' }: { text: string; tone?: 'info' | 'error' | 'success' }) {
-  const classes = tone === 'error' ? 'bg-red-50 text-red-700' : tone === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600';
-  return <p className={`rounded-xl px-4 py-3 text-xs font-semibold ${classes}`} role={tone === 'error' ? 'alert' : undefined}>{text}</p>;
+function Notice({ text, tone = 'info' }: { text: string; tone?: 'info' | 'error' | 'success' | 'warning' }) {
+  const classes = tone === 'error' ? 'bg-red-50 text-red-700' : tone === 'success' ? 'bg-emerald-50 text-emerald-700' : tone === 'warning' ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-600';
+  return <p className={`whitespace-pre-line rounded-xl px-4 py-3 text-xs font-semibold ${classes}`} role={tone === 'error' || tone === 'warning' ? 'alert' : undefined}>{text}</p>;
 }

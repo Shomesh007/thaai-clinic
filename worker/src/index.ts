@@ -209,6 +209,26 @@ app.post('/appointments', async (c) => {
   return c.json(appt, 201);
 });
 
+// Public: a patient cancels their own booking. The reference code and the
+// phone number saved with the booking must both match, and only upcoming
+// bookings can be cancelled, which frees the slot for someone else.
+app.post('/appointments/cancel', async (c) => {
+  await rateLimit(c, c.env.BOOKING_LIMITER, 'booking', 'Too many requests from this connection. Please wait a minute and try again, or call the clinic.');
+  const b = await body(c);
+  const reference = str(b.reference, 'Reference', 4, 64);
+  const phone = str(b.phone, 'Phone number', 7, 30);
+  const res = await c.env.DB.prepare(
+    `UPDATE appointments SET status = 'cancelled'
+     WHERE reference_code = ? AND patient_phone = ? AND status = 'upcoming'`,
+  )
+    .bind(reference, phone)
+    .run();
+  if (!res.meta.changes) {
+    throw new HttpError(404, 'This booking is no longer active at the clinic. Please call the clinic if you need help.');
+  }
+  return c.json({ ok: true });
+});
+
 // ---------- admin auth ----------
 
 app.post('/admin/login', async (c) => {
@@ -293,7 +313,14 @@ app.post('/admin/close-date', async (c) => {
   const b = await body(c);
   const date = match(b.date, DATE_RE, 'Date');
   await c.env.DB.prepare('UPDATE availability_slots SET is_available = 0 WHERE slot_date = ?').bind(date).run();
-  return c.json({ ok: true });
+  // Closing a day doesn't cancel bookings already made: return them so the
+  // doctor can call those patients.
+  const { results } = await c.env.DB.prepare(
+    `SELECT ${APPT_COLS} FROM appointments WHERE appointment_date = ? AND status = 'upcoming' ORDER BY appointment_time`,
+  )
+    .bind(date)
+    .all();
+  return c.json({ ok: true, affected: results });
 });
 
 app.get('/admin/appointments', async (c) => {
