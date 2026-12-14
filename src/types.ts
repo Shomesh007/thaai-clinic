@@ -34,7 +34,7 @@ export interface HealthRecord {
   category: 'Prescription' | 'Lab Report' | 'Vaccination' | 'Doctor Note';
   date: string;
   doctorName: string;
-  fileSize: string;
+  fileSize?: string;
   summary: string;
   downloadUrl?: string;
 }

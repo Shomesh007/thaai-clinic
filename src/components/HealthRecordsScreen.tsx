@@ -1,14 +1,5 @@
 import React, { useState } from 'react';
-import {
-  FileText,
-  Upload,
-  Download,
-  Plus,
-  Search,
-  CheckCircle,
-  FileCheck,
-  Share2,
-} from 'lucide-react';
+import { FileText, Plus, Search, FileCheck } from 'lucide-react';
 import { HeaderNav } from './HeaderNav';
 import { HealthRecord, TabType } from '../types';
 
@@ -30,7 +21,7 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
   // Upload Form State
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<'Prescription' | 'Lab Report' | 'Vaccination' | 'Doctor Note'>('Prescription');
-  const [doctorName, setDoctorName] = useState('Dr. Sakthimaindan Karthigeyan');
+  const [doctorName, setDoctorName] = useState('');
   const [summary, setSummary] = useState('');
 
   const categories = ['All', 'Prescription', 'Lab Report', 'Vaccination', 'Doctor Note'];
@@ -48,18 +39,18 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
     if (!title.trim()) return;
 
     const newRec: HealthRecord = {
-      id: `REC-${Math.floor(100 + Math.random() * 900)}`,
+      id: `NOTE-${crypto.randomUUID()}`,
       title: title.trim(),
       category: category,
       date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-      doctorName: doctorName || 'Thaai Clinic',
-      fileSize: '1.5 MB',
-      summary: summary || 'Patient uploaded medical record document.',
+      doctorName: doctorName.trim(),
+      summary: summary.trim(),
     };
 
     onAddRecord(newRec);
     setShowUploadModal(false);
     setTitle('');
+    setDoctorName('');
     setSummary('');
   };
 
@@ -67,7 +58,7 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
     <div className="flex-1 overflow-y-auto pb-28 bg-slate-50/50">
       <HeaderNav
         title="Health Records"
-        subtitle="Secure digital vault for your medical history"
+        subtitle="Notes about your reports, kept on this phone"
         onBack={() => setActiveTab('home')}
       />
 
@@ -75,14 +66,14 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
         {/* Top Upload CTA Banner */}
         <div className="bg-gradient-to-r from-pink-600 to-rose-600 rounded-3xl p-5 text-white flex items-center justify-between shadow-md">
           <div className="space-y-1">
-            <h3 className="font-extrabold text-base">Upload Medical Record</h3>
-            <p className="text-pink-100 text-xs">Prescriptions, lab reports & scan files</p>
+            <h3 className="font-extrabold text-base">Keep track of your reports</h3>
+            <p className="text-pink-100 text-xs">Note prescriptions and lab results. Saved only on this phone.</p>
           </div>
           <button
             onClick={() => setShowUploadModal(true)}
             className="bg-white text-pink-600 hover:bg-pink-50 font-extrabold text-xs px-4 py-2.5 rounded-2xl flex items-center gap-1.5 shadow-sm active:scale-95 transition-transform"
           >
-            <Upload className="w-4 h-4 stroke-[2.5]" /> Upload
+            <Plus className="w-4 h-4 stroke-[2.5]" /> Add note
           </button>
         </div>
 
@@ -119,8 +110,20 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
         {filteredRecords.length === 0 ? (
           <div className="bg-white rounded-3xl p-8 border border-gray-100 text-center space-y-2 mt-4">
             <FileText className="w-12 h-12 text-gray-300 mx-auto" />
-            <h4 className="font-bold text-gray-800 text-sm">No medical records found</h4>
-            <p className="text-xs text-gray-400">Try adjusting your filter or search query.</p>
+            {records.length === 0 ? (
+              <>
+                <h4 className="font-bold text-gray-800 text-sm">No notes yet</h4>
+                <p className="text-xs text-gray-400">
+                  Tap “Add note” to keep track of a prescription or lab report. Notes stay on this phone and aren’t
+                  sent to the clinic, so please bring the paper copy to your visit.
+                </p>
+              </>
+            ) : (
+              <>
+                <h4 className="font-bold text-gray-800 text-sm">No matching notes</h4>
+                <p className="text-xs text-gray-400">Try adjusting your filter or search query.</p>
+              </>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
@@ -137,7 +140,8 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
                     <div>
                       <h4 className="font-extrabold text-gray-900 text-sm">{rec.title}</h4>
                       <p className="text-[11px] text-gray-500 font-medium">
-                        {rec.date} • {rec.doctorName}
+                        {rec.date}
+                        {rec.doctorName ? ` • ${rec.doctorName}` : ''}
                       </p>
                     </div>
                   </div>
@@ -147,31 +151,11 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
                   </span>
                 </div>
 
-                <p className="text-xs text-gray-600 font-normal bg-slate-50 p-2.5 rounded-xl border border-gray-100 leading-relaxed">
-                  {rec.summary}
-                </p>
-
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-gray-100">
-                  <span className="text-[10px] text-gray-400 font-mono font-semibold">
-                    PDF • {rec.fileSize}
-                  </span>
-
-                  <div className="flex gap-3">
-                    <button
-                      onClick={() => alert(`Sharing record ${rec.title}...`)}
-                      className="text-gray-500 hover:text-pink-600 font-bold flex items-center gap-1 text-[11px]"
-                    >
-                      <Share2 className="w-3.5 h-3.5" /> Share
-                    </button>
-
-                    <button
-                      onClick={() => alert(`Downloading ${rec.title}...`)}
-                      className="text-pink-600 font-bold flex items-center gap-1 text-[11px] hover:underline"
-                    >
-                      <Download className="w-3.5 h-3.5" /> View / Download
-                    </button>
-                  </div>
-                </div>
+                {rec.summary && (
+                  <p className="text-xs text-gray-600 font-normal bg-slate-50 p-2.5 rounded-xl border border-gray-100 leading-relaxed">
+                    {rec.summary}
+                  </p>
+                )}
               </div>
             ))}
           </div>
@@ -186,7 +170,7 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
             className="bg-white rounded-3xl p-6 max-w-[380px] w-full space-y-4 shadow-2xl animate-in zoom-in-95 duration-200"
           >
             <div className="flex justify-between items-center border-b border-gray-100 pb-3">
-              <h3 className="font-extrabold text-gray-900 text-base">Upload Medical Record</h3>
+              <h3 className="font-extrabold text-gray-900 text-base">Add a record note</h3>
               <button
                 type="button"
                 onClick={() => setShowUploadModal(false)}
@@ -224,9 +208,10 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Doctor / Lab Name</label>
+                <label className="font-bold text-gray-700 block mb-1">Doctor / Lab Name (optional)</label>
                 <input
                   type="text"
+                  placeholder="e.g. Dr. Sakthimaindan, Thaai Clinic"
                   value={doctorName}
                   onChange={(e) => setDoctorName(e.target.value)}
                   className="w-full h-11 px-3 bg-gray-50 border border-gray-200 rounded-xl font-medium text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-pink-500"
@@ -244,18 +229,17 @@ export const HealthRecordsScreen: React.FC<HealthRecordsScreenProps> = ({
                 />
               </div>
 
-              <div className="border-2 border-dashed border-pink-200 rounded-2xl p-4 text-center bg-pink-50/50">
-                <Upload className="w-6 h-6 text-pink-600 mx-auto mb-1" />
-                <p className="font-bold text-pink-700">Choose File or Take Photo</p>
-                <p className="text-[10px] text-gray-400">PDF, JPG, PNG up to 10MB</p>
-              </div>
+              <p className="text-[11px] text-gray-500 bg-slate-50 rounded-xl p-3 leading-relaxed">
+                This note is saved only on this phone. It isn’t sent to the clinic, so please bring the paper copy
+                of your report to your visit.
+              </p>
             </div>
 
             <button
               type="submit"
               className="w-full bg-pink-600 hover:bg-pink-700 text-white font-extrabold py-3.5 rounded-2xl shadow-md shadow-pink-200 text-xs transition-all"
             >
-              Save to Health Vault
+              Save note
             </button>
           </form>
         </div>

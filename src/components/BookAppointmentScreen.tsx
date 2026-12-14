@@ -28,11 +28,17 @@ import { normalizeIndianMobile, patientNameError, patientPhoneError } from '../.
 interface BookAppointmentScreenProps {
   onBack: () => void;
   onAppointmentBooked: (newAppointment: Appointment) => void;
+  /** The booking being replaced; it's cancelled once the new one is confirmed. */
+  rescheduling?: Appointment | null;
+  /** The patient's details from their last booking on this phone, to prefill. */
+  defaultPatient?: { name: string; phone: string } | null;
 }
 
 export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
   onBack,
   onAppointmentBooked,
+  rescheduling = null,
+  defaultPatient = null,
 }) => {
   const presetReasons = [
     'General Checkup',
@@ -63,10 +69,16 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
   const [isLoadingSlots, setIsLoadingSlots] = useState(false);
   const [isBooking, setIsBooking] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [selectedReason, setSelectedReason] = useState('General Checkup');
-  const [customConcern, setCustomConcern] = useState('');
-  const [patientName, setPatientName] = useState('');
-  const [patientPhone, setPatientPhone] = useState('');
+  const previousReason = rescheduling?.reason;
+  const [selectedReason, setSelectedReason] = useState(() =>
+    !previousReason ? 'General Checkup' : presetReasons.includes(previousReason) ? previousReason : 'Other Concern',
+  );
+  const [customConcern, setCustomConcern] = useState(() =>
+    previousReason && !presetReasons.includes(previousReason) ? previousReason : '',
+  );
+  const patientDefaults = rescheduling ? { name: rescheduling.patientName, phone: rescheduling.patientPhone } : defaultPatient;
+  const [patientName, setPatientName] = useState(patientDefaults?.name ?? '');
+  const [patientPhone, setPatientPhone] = useState(patientDefaults?.phone ?? '');
   // Field errors show once the patient leaves a field or tries to confirm.
   const [touched, setTouched] = useState({ name: false, phone: false });
   const nameError = patientNameError(patientName);
@@ -170,6 +182,13 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
             </p>
           </div>
         </section>
+
+        {rescheduling && (
+          <p className="rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3 text-xs font-semibold text-amber-800 leading-relaxed" role="status">
+            Choosing a new time for your appointment on {rescheduling.date} at {rescheduling.time}. That booking is cancelled
+            once the new time is confirmed.
+          </p>
+        )}
 
         {/* Patient Details Input */}
         <section className="space-y-3">

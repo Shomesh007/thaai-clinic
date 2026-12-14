@@ -147,7 +147,7 @@ export const AppointmentsScreen: React.FC<AppointmentsScreenProps> = ({
                       onClick={() => setSelectedPass(appt)}
                       className="text-xs font-bold text-pink-600 flex items-center gap-1 hover:underline cursor-pointer"
                     >
-                      <QrCode className="w-4 h-4" /> View Pass / Ticket
+                      <QrCode className="w-4 h-4" /> View booking details
                     </button>
 
                     {isUpcoming && (
@@ -200,12 +200,13 @@ export const AppointmentsScreen: React.FC<AppointmentsScreenProps> = ({
                 <p className="text-xl font-black text-pink-600">{selectedPass.time}</p>
               </div>
 
-              {/* Simulated QR Code */}
-              <div className="flex flex-col items-center justify-center p-4 bg-slate-50 rounded-2xl border border-gray-200">
-                <QrCode className="w-24 h-24 text-gray-800" />
-                <span className="text-[10px] font-mono font-bold text-gray-500 mt-2">
-                  TOKEN ID: {selectedPass.id}
+              {/* Booking reference: what the clinic looks up at reception */}
+              <div className="flex flex-col items-center justify-center p-4 bg-slate-50 rounded-2xl border border-gray-200 text-center">
+                <span className="text-[11px] font-bold text-gray-500">Your booking reference</span>
+                <span className="text-xl font-black font-mono tracking-wide text-gray-900 mt-1 break-all">
+                  {selectedPass.id}
                 </span>
+                <span className="text-[11px] text-gray-500 mt-1">Show this at reception when you arrive.</span>
               </div>
 
               <div className="text-xs text-gray-600 space-y-1">

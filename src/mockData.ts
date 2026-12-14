@@ -1,65 +1,23 @@
 import { Appointment, HealthRecord, HealthTip, NotificationItem } from './types';
 
-export const INITIAL_APPOINTMENTS: Appointment[] = [
-  {
-    id: 'THAAI-2024-8821',
-    doctorName: 'Dr. Sakthimaindan Karthigeyan',
-    doctorSpecialty: 'General Physician',
-    date: 'Wed, 22 May 2024',
-    rawDate: '2024-05-22',
-    time: '10:30 AM',
-    reason: 'General Health Checkup & Blood Pressure Monitoring',
-    location: 'Thaai Clinic, 385, Bharathiyar Road, Kovil Pathu, Karaikal',
-    status: 'completed',
-    patientName: 'Karthik Subramanian',
-    patientPhone: '+91 86104 48427',
-    createdAt: '2024-05-20T10:00:00Z',
-  },
-  {
-    id: 'THAAI-2024-7102',
-    doctorName: 'Dr. Sakthimaindan Karthigeyan',
-    doctorSpecialty: 'General Physician',
-    date: 'Fri, 12 Apr 2024',
-    rawDate: '2024-04-12',
-    time: '05:30 PM',
-    reason: 'Fever & Seasonal Allergy Consultation',
-    location: 'Thaai Clinic, 385, Bharathiyar Road, Kovil Pathu, Karaikal',
-    status: 'completed',
-    patientName: 'Karthik Subramanian',
-    patientPhone: '+91 86104 48427',
-    createdAt: '2024-04-10T14:30:00Z',
-  },
-];
+// Patients start with no appointments or records: these lists only ever hold
+// what the patient booked or noted on this phone.
+export const INITIAL_APPOINTMENTS: Appointment[] = [];
 
-export const INITIAL_HEALTH_RECORDS: HealthRecord[] = [
-  {
-    id: 'REC-901',
-    title: 'General Consultation & Prescription',
-    category: 'Prescription',
-    date: '12 Apr 2024',
-    doctorName: 'Dr. Sakthimaindan Karthigeyan',
-    fileSize: '1.2 MB',
-    summary: 'Prescribed Paracetamol 500mg, Cetirizine 10mg, Multivitamin supplements for 5 days.',
-  },
-  {
-    id: 'REC-884',
-    title: 'Complete Blood Count (CBC) & HbA1c',
-    category: 'Lab Report',
-    date: '28 Feb 2024',
-    doctorName: 'Thaai Diagnostic Labs',
-    fileSize: '2.4 MB',
-    summary: 'Hemoglobin 14.2 g/dL (Normal), Fasting Blood Sugar 98 mg/dL, HbA1c 5.6% (Normal range).',
-  },
-  {
-    id: 'REC-750',
-    title: 'Annual Child Immunization Chart',
-    category: 'Vaccination',
-    date: '15 Jan 2024',
-    doctorName: 'Dr. Sakthimaindan Karthigeyan',
-    fileSize: '850 KB',
-    summary: 'Boosters administered. Next scheduled booster due in December 2024.',
-  },
-];
+export const INITIAL_HEALTH_RECORDS: HealthRecord[] = [];
+
+/**
+ * IDs of the demo entries earlier versions seeded into every visitor's
+ * localStorage. App.tsx strips them from saved data.
+ */
+export const DEMO_IDS = new Set([
+  'THAAI-2024-8821',
+  'THAAI-2024-7102',
+  'REC-901',
+  'REC-884',
+  'REC-750',
+  'NOTIF-1',
+]);
 
 export const INITIAL_HEALTH_TIPS: HealthTip[] = [
   {
@@ -90,7 +48,7 @@ export const INITIAL_HEALTH_TIPS: HealthTip[] = [
       'Monitor blood glucose levels regularly as advised by Dr. Sakthimaindan Karthigeyan.',
     ],
     likes: 210,
-    isLiked: true,
+    isLiked: false,
   },
   {
     id: 'TIP-3',
@@ -117,32 +75,24 @@ export const INITIAL_HEALTH_TIPS: HealthTip[] = [
       'Avoid excessive caffeine and carbonated sugary drinks which can worsen dehydration.',
     ],
     likes: 315,
-    isLiked: true,
+    isLiked: false,
   },
 ];
 
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
-    id: 'NOTIF-1',
-    title: 'Upcoming Appointment Reminder',
-    message: 'Your appointment with Dr. Sakthimaindan Karthigeyan is scheduled for Today, 22 May at 10:30 AM.',
-    time: '10 mins ago',
-    read: false,
-    type: 'appointment',
-  },
-  {
     id: 'NOTIF-2',
-    title: 'Clinic Notice: Evening Timings',
-    message: 'Evening consultation hours are active today from 5:00 PM to 11:00 PM at Thaai Clinic.',
-    time: '2 hours ago',
-    read: false,
+    title: 'Clinic hours',
+    message: 'Thaai Clinic is open every day, 8:00 AM to 1:00 PM and 5:00 PM to 11:00 PM.',
+    time: 'Clinic notice',
+    read: true,
     type: 'clinic',
   },
   {
     id: 'NOTIF-3',
-    title: 'New Health Tip Published',
-    message: 'Check out our latest tip on 5 Daily Habits to Keep Seasonal Flu & Cough Away.',
-    time: '1 day ago',
+    title: 'Health tips from the doctor',
+    message: 'Read Dr. Sakthimaindan’s tips on flu prevention, diabetes, child vaccination and staying hydrated.',
+    time: 'Health tips',
     read: true,
     type: 'tip',
   },

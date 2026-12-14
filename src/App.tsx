@@ -24,6 +24,8 @@ import {
   INITIAL_HEALTH_TIPS,
   INITIAL_NOTIFICATIONS,
 } from './mockData';
+import { loadList, loadValue, saveValue } from './lib/storage';
+import { cancelAppointment } from './lib/appointments';
 
 import { Phone, MessageCircle } from 'lucide-react';
 import { preloadSplashImages, preloadRemainingImages } from './utils/preloadImages';
@@ -130,7 +132,7 @@ export default function App() {
   const [activeTab, setActiveTabState] = useState<TabType>(() => {
     const fromUrl = getTabFromPath();
     // Show welcome screen for first-time visitors arriving at root
-    const hasVisited = localStorage.getItem('thaai_visited');
+    const hasVisited = loadValue('thaai_visited');
     if (!hasVisited && (fromUrl === 'home' || fromUrl === 'welcome')) {
       return 'welcome';
     }
@@ -143,8 +145,10 @@ export default function App() {
     pushPath(tab);
     updatePageMeta(tab);
     if (tab !== 'welcome') {
-      localStorage.setItem('thaai_visited', '1');
+      saveValue('thaai_visited', '1');
     }
+    // Leaving the booking page abandons a reschedule.
+    if (tab !== 'book-appointment') setReschedulingId(null);
   };
 
   // Sync URL & meta on first render and handle staged image preloading
@@ -173,48 +177,78 @@ export default function App() {
       const tab: TabType = e.state?.tab ?? getTabFromPath();
       setActiveTabState(tab);
       updatePageMeta(tab);
+      if (tab !== 'book-appointment') setReschedulingId(null);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   // ── Persisted State ───────────────────────────────────────────────────
-  const [appointments, setAppointments] = useState<Appointment[]>(() => {
-    const saved = localStorage.getItem('thaai_appointments');
-    const list: Appointment[] = saved ? JSON.parse(saved) : INITIAL_APPOINTMENTS;
-    return list.map((a) => (a.id === 'THAAI-2024-8821' ? { ...a, status: 'completed' as const } : a));
-  });
-
-  const [records, setRecords] = useState<HealthRecord[]>(() => {
-    const saved = localStorage.getItem('thaai_records');
-    return saved ? JSON.parse(saved) : INITIAL_HEALTH_RECORDS;
-  });
-
-  const [tips, setTips] = useState<HealthTip[]>(() => {
-    const saved = localStorage.getItem('thaai_tips');
-    return saved ? JSON.parse(saved) : INITIAL_HEALTH_TIPS;
-  });
-
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() => {
-    const saved = localStorage.getItem('thaai_notifications');
-    return saved ? JSON.parse(saved) : INITIAL_NOTIFICATIONS;
-  });
+  // Saved on this phone only. loadList also drops demo entries from older versions.
+  const [appointments, setAppointments] = useState<Appointment[]>(() =>
+    loadList('thaai_appointments', INITIAL_APPOINTMENTS),
+  );
+  const [records, setRecords] = useState<HealthRecord[]>(() => loadList('thaai_records', INITIAL_HEALTH_RECORDS));
+  const [tips, setTips] = useState<HealthTip[]>(() => loadList('thaai_tips', INITIAL_HEALTH_TIPS));
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    loadList('thaai_notifications', INITIAL_NOTIFICATIONS),
+  );
+  // The booking being replaced while the patient picks a new time.
+  const [reschedulingId, setReschedulingId] = useState<string | null>(null);
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
 
-  useEffect(() => { localStorage.setItem('thaai_appointments', JSON.stringify(appointments)); }, [appointments]);
-  useEffect(() => { localStorage.setItem('thaai_records', JSON.stringify(records)); }, [records]);
-  useEffect(() => { localStorage.setItem('thaai_tips', JSON.stringify(tips)); }, [tips]);
-  useEffect(() => { localStorage.setItem('thaai_notifications', JSON.stringify(notifications)); }, [notifications]);
+  useEffect(() => { saveValue('thaai_appointments', appointments); }, [appointments]);
+  useEffect(() => { saveValue('thaai_records', records); }, [records]);
+  useEffect(() => { saveValue('thaai_tips', tips); }, [tips]);
+  useEffect(() => { saveValue('thaai_notifications', notifications); }, [notifications]);
 
   // ── Derived ───────────────────────────────────────────────────────────
   const upcomingAppointment = appointments.find((a) => a.status === 'upcoming');
+  const reschedulingAppointment = appointments.find((a) => a.id === reschedulingId) ?? null;
+  // The patient's own details from their latest booking on this phone, if any.
+  const lastPatient = appointments[0] ? { name: appointments[0].patientName, phone: appointments[0].patientPhone } : null;
+
+  const markCancelled = (id: string) =>
+    setAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status: 'cancelled' as const } : a)));
+
+  /**
+   * Cancels a booking on the server (freeing the slot), then marks it cancelled
+   * here. A booking the clinic no longer has active is marked cancelled too.
+   * Returns an error message, or null on success.
+   */
+  const cancelOnServer = async (appt: Appointment): Promise<string | null> => {
+    try {
+      await cancelAppointment(appt.id, appt.patientPhone);
+      markCancelled(appt.id);
+      return null;
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not cancel this booking.';
+      if (/no longer active/i.test(message)) {
+        markCancelled(appt.id);
+        return null;
+      }
+      return message;
+    }
+  };
 
   // ── Handlers ──────────────────────────────────────────────────────────
   const handleAppointmentBooked = (newAppt: Appointment) => {
     setAppointments((prev) => [newAppt, ...prev]);
+    // Rescheduling: the new time is booked, so release the old one.
+    const old = reschedulingAppointment;
+    setReschedulingId(null);
+    if (old) {
+      void cancelOnServer(old).then((error) => {
+        if (error) {
+          window.alert(
+            `Your new time is booked, but we couldn't cancel your earlier booking on ${old.date} at ${old.time}: ${error} Please call the clinic on +91 86104 48427 to cancel it.`,
+          );
+        }
+      });
+    }
     const newNotif: NotificationItem = {
       id: `NOTIF-${Date.now()}`,
       title: 'Appointment Booked Successfully',
@@ -226,14 +260,17 @@ export default function App() {
     setNotifications((prev) => [newNotif, ...prev]);
   };
 
-  const handleCancelAppointment = (id: string) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: 'cancelled' as const } : a))
-    );
+  const handleCancelAppointment = async (id: string) => {
+    const appt = appointments.find((a) => a.id === id);
+    if (!appt) return;
+    if (!window.confirm(`Cancel your appointment on ${appt.date} at ${appt.time}? The time will be freed for other patients.`)) return;
+    const error = await cancelOnServer(appt);
+    if (error) window.alert(`${error} You can also call the clinic on +91 86104 48427 to cancel.`);
   };
 
-  const handleRescheduleAppointment = (_id: string) => {
+  const handleRescheduleAppointment = (id: string) => {
     setActiveTab('book-appointment');
+    setReschedulingId(id);
   };
 
   const handleAddRecord = (newRec: HealthRecord) => {
@@ -315,6 +352,8 @@ export default function App() {
           <BookAppointmentScreen
             onBack={() => setActiveTab('home')}
             onAppointmentBooked={handleAppointmentBooked}
+            rescheduling={reschedulingAppointment}
+            defaultPatient={lastPatient}
           />
         )}
 
@@ -345,6 +384,7 @@ export default function App() {
 
         {activeTab === 'profile' && (
           <ProfileScreen
+            patient={lastPatient}
             setActiveTab={setActiveTab}
             onOpenCall={() => setShowCallModal(true)}
             onOpenWhatsApp={() => setShowWhatsAppModal(true)}
