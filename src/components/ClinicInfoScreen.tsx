@@ -162,12 +162,13 @@ export const ClinicInfoScreen: React.FC<ClinicInfoScreenProps> = ({
                 </motion.a>
               </div>
             </div>
-            {/* Lazy-loaded Google Maps Embed for Geographic SEO Signal */}
+            {/* Google Maps embed, searched by address so it pins the clinic's own listing */}
             <iframe
               title="Thaai Clinic Karaikal Location on Google Maps"
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3916.0!2d79.83451!3d10.92254!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2sThaai+Clinic!5e0!3m2!1sen!2sin!4v1690000000000"
+              src="https://maps.google.com/maps?q=Thaai%20Clinic%2C%20385%20Bharathiyar%20Road%2C%20Kovil%20Pathu%2C%20Karaikal%2C%20Puducherry%20609602&z=16&output=embed"
               width="100%"
-              height="170"
+              height="240"
+              className="bg-slate-100"
               style={{ border: 0, display: 'block' }}
               allowFullScreen={false}
               loading="lazy"
