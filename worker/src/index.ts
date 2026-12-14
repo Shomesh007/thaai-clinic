@@ -43,9 +43,15 @@ class HttpError extends Error {
 
 // ---------- helpers ----------
 
+/** The current date (YYYY-MM-DD) and time (HH:MM) in the clinic's timezone (IST). */
+function istNow(): { date: string; time: string } {
+  const iso = new Date(Date.now() + 330 * 60_000).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
 /** Today's date in the clinic's timezone (IST), YYYY-MM-DD. */
 function istToday(): string {
-  return new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  return istNow().date;
 }
 
 function str(v: unknown, field: string, min: number, max: number): string {
@@ -114,6 +120,8 @@ const toSlot = (r: SlotRow) => ({ ...r, is_available: r.is_available === 1 });
 /**
  * Books a slot atomically: the INSERT only happens if the slot exists and is
  * open, and the partial unique index rejects a second active booking.
+ * Online bookings also need a slot that hasn't started yet (IST). Offline
+ * bookings from the doctor may use one that has, e.g. to record a walk-in.
  */
 async function bookSlot(
   env: Env,
@@ -121,13 +129,15 @@ async function bookSlot(
 ) {
   const id = crypto.randomUUID();
   const code = referenceCode(input.source === 'online' ? 'THAAI' : 'THAAI-OFFLINE');
+  const now = istNow();
   try {
     const res = await env.DB.prepare(
       `INSERT INTO appointments (id, reference_code, slot_id, patient_name, patient_phone, appointment_date, appointment_time, reason, status, booking_source)
        SELECT ?1, ?2, s.id, ?3, ?4, s.slot_date, s.start_time, ?5, 'upcoming', ?6
-       FROM availability_slots s WHERE s.id = ?7 AND s.is_available = 1`,
+       FROM availability_slots s WHERE s.id = ?7 AND s.is_available = 1
+         AND (?6 = 'offline' OR s.slot_date > ?8 OR (s.slot_date = ?8 AND s.start_time > ?9))`,
     )
-      .bind(id, code, input.name, input.phone, input.reason, input.source, input.slotId)
+      .bind(id, code, input.name, input.phone, input.reason, input.source, input.slotId, now.date, now.time)
       .run();
     if (!res.meta.changes) throw new HttpError(409, 'That time is no longer available. Please choose another.');
   } catch (err) {
@@ -158,18 +168,20 @@ app.onError((err, c) => {
 
 app.get('/health', (c) => c.json({ ok: true }));
 
-// Public: open, unbooked, non-past slots in a date range.
+// Public: open, unbooked slots in a date range that haven't started yet (IST).
 app.get('/slots', async (c) => {
   const from = match(c.req.query('from'), DATE_RE, 'from');
   const to = match(c.req.query('to'), DATE_RE, 'to');
-  const start = from < istToday() ? istToday() : from;
+  const now = istNow();
+  const start = from < now.date ? now.date : from;
   const { results } = await c.env.DB.prepare(
     `SELECT ${SLOT_COLS} FROM availability_slots s
      WHERE s.is_available = 1 AND s.slot_date BETWEEN ?1 AND ?2
+       AND (s.slot_date > ?3 OR s.start_time > ?4)
        AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.slot_id = s.id AND a.status = 'upcoming')
      ORDER BY s.slot_date, s.start_time`,
   )
-    .bind(start, to)
+    .bind(start, to, now.date, now.time)
     .all<SlotRow>();
   return c.json(results.map(toSlot));
 });
