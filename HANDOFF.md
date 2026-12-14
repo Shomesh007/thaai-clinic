@@ -1,6 +1,6 @@
 # Thaai Clinic — handoff notes
 
-Last updated: 2026-12-10. Read this first if you are picking the project up in a new session or handing it to another developer.
+Last updated: 2026-12-14. Read this first if you are picking the project up in a new session or handing it to another developer.
 
 ## What this is
 
@@ -28,7 +28,10 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
   - JSON-LD lives in `index.html` and in each screen.
   - `llms.txt` exists in two places: the repo root and `public/`. Keep both in sync.
 - **Data:**
-  - Tips, records and notifications are local seed data kept in localStorage (`thaai_*` keys, see `App.tsx`).
+  - Appointments, record notes, tips and notifications are kept in localStorage (`thaai_*` keys), read through `src/lib/storage.ts` (`loadList`), which survives corrupted or blocked storage and strips old demo entries (`DEMO_IDS` in `src/mockData.ts`).
+  - Patients start with **no** appointments or records. Health tips are real content; the two notifications are general clinic notices.
+  - "Health Records" is a list of notes kept on the phone only. It uploads nothing, and the screen says so.
+  - Patient name and phone checks live in `shared/patient.ts`, used by both the booking form and the Worker.
   - Appointments and the admin dashboard go through `src/lib/appointments.ts`, then `src/lib/api.ts`, to the Worker at `/api/*`, which uses D1.
   - Clinic hours are defined once in `src/lib/clinicHours.ts` (morning 8–1, evening 5–11, IST).
 
@@ -52,13 +55,13 @@ Thaai Clinic (Dr. Sakthimaindan Karthigeyan, general physician, Karaikal) is a m
   - `Kolam` is the lattice, which can draw itself in with `draw`.
   - `KolamMark` is the small glyph used in section titles.
   - `Seal` is the certificate seal.
-  - Use it **instead of** icons and illustrations.
+  - Use it **instead of** icons and illustrations. Exception: the homepage Quick Access grid uses the six original icon PNGs (owner's request, 2026-12-14).
 - **Shared UI:**
   - `ui/Motion.tsx`: `EASE_OUT`, `fadeUp`, `stagger`, `Reveal`, `CountUp`, `SectionTitle`
   - `ui/OpenStatus.tsx`: `OpenStatusPill` (light and dark tones) and `DayStrip` (today's timeline with a "now" marker)
   - `ui/BuiltByBadge.tsx`: the GSV credit footer that links to `/credits`
 - **Anti-"AI slop" rules the owner asked for:**
-  - No lucide icon grids or clip-art PNG icons.
+  - No lucide icon grids or clip-art PNG icons (except the homepage Quick Access grid, see above).
   - No ALL-CAPS eyebrow labels. Use sentence case.
   - No gradient icon squares.
   - Do not fade up every section. Give each page one orchestrated motion moment.
@@ -181,7 +184,22 @@ The original steps follow for reference. Full detail is in `docs/CLOUDFLARE_MIGR
 4. **Search Console:**
    - Submit `https://thaaiclinic.com/sitemap.xml`.
    - Make sure `www.thaaiclinic.com` redirects (301) to the domain without `www`, in Vercel → Domains.
-5. **Unused assets:** the old icon PNGs in `src/assets/` (`book_appointment.png`, `consult_now.png` and others) are no longer referenced. Delete them after checking with `grep -r`.
+5. **Turnstile** (bot check on booking): the Worker supports it; the widget isn't added yet. See step 9 above. The owner chose to leave it for now (2026-12-14).
+
+## Changes on 2026-12-14 (after an audit)
+
+- Booking form: name and mobile start empty and are validated (10-digit Indian mobile; the clinic's own number is refused), in the browser and in the Worker.
+- Homepage: the six-icon Quick Access grid is back.
+- Clinic Info: the map is searched by address so it pins the clinic.
+- Rate limits (`ratelimits` in `wrangler.jsonc`): admin sign-in and online booking, 5 a minute per IP each. Over the limit the API returns 429.
+- Online booking hides and refuses slots that have already started (IST). The doctor's offline bookings still may use them, for walk-ins.
+- Patients can cancel (`POST /api/appointments/cancel`, reference + phone) and reschedule (the old booking is cancelled once the new one is confirmed).
+- Closing a day in `/admin` lists the patients already booked that day so the doctor can call them.
+- Demo data removed; the "Health Records" upload and the fake QR pass replaced with honest versions.
+- An error boundary shows the clinic's number instead of a blank page.
+- Removed unused packages (`express`, `@google/genai`, `dotenv`, `tsx`, `autoprefixer`); Vite updated; `npm audit` is clean.
+- Content-Security-Policy added in `public/_headers`. **Adding any outside script, font, image or frame needs a matching CSP change there.**
+- Removed leftovers: `supabase/`, `.codex-remote-attachments/`, `metadata.json`, unused images.
 
 ## Things that will bite you
 
