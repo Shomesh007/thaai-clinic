@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { sign, verify } from 'hono/jwt';
 import { secureHeaders } from 'hono/secure-headers';
 import { verifyPassword } from './password';
+import { normalizeIndianMobile, patientNameError, patientPhoneError } from '../../shared/patient';
 
 /**
  * Thaai Clinic backend on Cloudflare Workers + D1.
@@ -161,10 +162,17 @@ app.get('/slots', async (c) => {
 app.post('/appointments', async (c) => {
   const b = await body(c);
   await verifyTurnstile(c.env, b.turnstileToken, c.req.header('CF-Connecting-IP'));
+  // Same checks as the booking form, so the doctor can always reach the patient.
+  const name = str(b.patientName, 'Name', 2, 120);
+  const nameError = patientNameError(name);
+  if (nameError) throw new HttpError(400, nameError);
+  const rawPhone = str(b.patientPhone, 'Phone number', 7, 30);
+  const phoneError = patientPhoneError(rawPhone);
+  if (phoneError) throw new HttpError(400, phoneError);
   const appt = await bookSlot(c.env, {
     slotId: str(b.slotId, 'Slot', 1, 64),
-    name: str(b.patientName, 'Name', 2, 120),
-    phone: str(b.patientPhone, 'Phone number', 7, 30),
+    name,
+    phone: normalizeIndianMobile(rawPhone)!,
     reason: str(b.reason, 'Reason', 2, 500),
     source: 'online',
   });

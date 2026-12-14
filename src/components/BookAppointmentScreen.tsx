@@ -23,6 +23,7 @@ import {
   type AvailabilitySlot,
 } from '../lib/appointments';
 import { isBackendConfigured } from '../lib/api';
+import { normalizeIndianMobile, patientNameError, patientPhoneError } from '../../shared/patient';
 
 interface BookAppointmentScreenProps {
   onBack: () => void;
@@ -64,8 +65,14 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedReason, setSelectedReason] = useState('General Checkup');
   const [customConcern, setCustomConcern] = useState('');
-  const [patientName, setPatientName] = useState('Karthik Subramanian');
-  const [patientPhone, setPatientPhone] = useState('+91 86104 48427');
+  const [patientName, setPatientName] = useState('');
+  const [patientPhone, setPatientPhone] = useState('');
+  // Field errors show once the patient leaves a field or tries to confirm.
+  const [touched, setTouched] = useState({ name: false, phone: false });
+  const nameError = patientNameError(patientName);
+  const phoneError = patientPhoneError(patientPhone);
+  const showNameError = touched.name && nameError;
+  const showPhoneError = touched.phone && phoneError;
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
   const [bookedDetails, setBookedDetails] = useState<Appointment | null>(null);
 
@@ -102,6 +109,11 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
   };
 
   const handleConfirm = async () => {
+    if (nameError || phoneError) {
+      setTouched({ name: true, phone: true });
+      setErrorMessage('Please enter the patient’s name and mobile number at the top of the form.');
+      return;
+    }
     if (!selectedSlotId || !selectedTime) {
       setErrorMessage('Please choose an available date and time first.');
       return;
@@ -118,8 +130,8 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
       if (!slot) throw new Error('That time is no longer available. Please refresh and choose another time.');
       const newAppt = await createAppointment({
         slotId: selectedSlotId,
-        patientName: patientName.trim() || 'Patient',
-        patientPhone: patientPhone.trim() || '+91 86104 48427',
+        patientName: patientName.trim(),
+        patientPhone: normalizeIndianMobile(patientPhone) ?? patientPhone.trim(),
         date: selectedDate.raw,
         time: slot.start_time,
         reason: finalReason,
@@ -164,28 +176,49 @@ export const BookAppointmentScreen: React.FC<BookAppointmentScreenProps> = ({
           <h3 className="text-sm font-bold text-gray-900">Patient Information</h3>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
+              <label htmlFor="patient-name" className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
                 Full Name
               </label>
               <input
+                id="patient-name"
                 type="text"
+                required
+                autoComplete="name"
+                maxLength={120}
                 value={patientName}
                 onChange={(e) => setPatientName(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:bg-white"
-                placeholder="Patient Name"
+                onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                aria-invalid={showNameError ? true : undefined}
+                aria-describedby={showNameError ? 'patient-name-error' : undefined}
+                className={`w-full h-11 px-3 rounded-xl bg-gray-50 border text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:bg-white ${showNameError ? 'border-red-400' : 'border-gray-200'}`}
+                placeholder="Patient's name"
               />
+              {showNameError && (
+                <p id="patient-name-error" className="mt-1 text-[11px] font-semibold text-red-600">{nameError}</p>
+              )}
             </div>
             <div>
-              <label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
-                Phone Number
+              <label htmlFor="patient-phone" className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
+                Mobile Number
               </label>
               <input
-                type="text"
+                id="patient-phone"
+                type="tel"
+                required
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={20}
                 value={patientPhone}
                 onChange={(e) => setPatientPhone(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl bg-gray-50 border border-gray-200 text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:bg-white"
-                placeholder="+91..."
+                onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+                aria-invalid={showPhoneError ? true : undefined}
+                aria-describedby={showPhoneError ? 'patient-phone-error' : undefined}
+                className={`w-full h-11 px-3 rounded-xl bg-gray-50 border text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:bg-white ${showPhoneError ? 'border-red-400' : 'border-gray-200'}`}
+                placeholder="98765 43210"
               />
+              {showPhoneError && (
+                <p id="patient-phone-error" className="mt-1 text-[11px] font-semibold text-red-600">{phoneError}</p>
+              )}
             </div>
           </div>
         </section>
